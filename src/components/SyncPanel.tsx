@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { NotificationSettings } from '../notifications/NotificationSettings';
 import {
   Icon
   // , JsonView 
@@ -52,7 +53,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
   const needsReconnect = isConnected && status === 'reauth-required';
 
   const canRetrySync =
-    isConnected && (status === 'offline' || status === 'error');
+    isConnected && status === 'error';
 
   // const canShowAutoSync =
   //   isConnected && (status === 'synced' || status === 'syncing');
@@ -158,6 +159,10 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
           </button>
         )}
       </div>
+
+      {currentUser && isConnected && status !== 'reauth-required' && (
+        <NotificationSettings key={currentUser.id} userId={currentUser.id} />
+      )}
 
       {errorMessage && <div className="db-alert">{localizeErrorMessage(t, errorMessage)}</div>}
 
