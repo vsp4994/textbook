@@ -52,37 +52,7 @@ const INTERPOLATION_RULES: InterpolationRule[] = [
  * Best-effort translation of a deep-layer error message. Falls back to the
  * original message when it is not a known string.
  */
-const API_ERROR_KEYS: Record<string, TranslationKey> = {
-  "api_configuration": "sync.error.configuration",
-  "invalid_response": "sync.error.driveDataCorrupt",
-  "network_unavailable": "sync.error.unreachable",
-  "session_required": "sync.error.session",
-  "google_reauth_required": "sync.error.permission",
-  "account_changed": "sync.error.account",
-  "storage_unavailable": "sync.error.storage",
-  "revision_conflict": "sync.error.changedRepeatedly",
-  "concurrent_update": "sync.error.changedRepeatedly",
-  "pending_changes": "sync.error.pending",
-  "sync_failed": "sync.error.failed",
-  "auth_failed": "sync.error.authFailed",
-  "google_unavailable": "sync.error.unreachable",
-  "remote_invalid": "sync.error.driveDataCorrupt",
-  "invalid_request": "sync.error.invalidRequest",
-  "origin_rejected": "sync.error.origin",
-  "drive_permission_missing": "sync.error.origin",
-  "api_error": "sync.error.failed",
-  "service_worker_unavailable": "notifications.worker",
-  "push_failed": "notifications.failed",
-  "push_permission": "notifications.permission",
-  "push_unsupported": "notifications.unsupported",
-  "subscription_limit": "notifications.failed",
-  "subscription_owner_conflict": "notifications.failed",
-};
-
 export const localizeErrorMessage = (t: TFunction, message: string): string => {
-  const apiKey = API_ERROR_KEYS[message];
-  if (apiKey) return t(apiKey);
-
   const exactKey = EN_TO_KEY.get(message);
   if (exactKey) return t(exactKey);
 

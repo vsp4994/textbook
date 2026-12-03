@@ -15,28 +15,6 @@ import type { Language, TranslateParams } from './types';
  */
 
 const en = {
-  // Backend session and notification messages.
-  "sync.error.configuration": "Set the frontend API address, then restart the app.",
-  "sync.error.session": "Please sign in to restore your session. Your local work is retained.",
-  "sync.error.permission": "Google access must be renewed. Sign in again; your local work is retained.",
-  "sync.error.account": "The signed-in account changed in another tab. Sign in to choose the account for this page.",
-  "sync.error.storage": "Changes could not be saved on this device. Keep this page open and export your notebook before leaving.",
-  "sync.error.pending": "New edits are still waiting to sync. Try signing out again after sync finishes.",
-  "sync.error.invalidRequest": "The notebook could not be accepted. Check its size and format; your local work is retained.",
-  "sync.error.origin": "The API origin or Google permission is not configured correctly.",
-  "notifications.title": "Morning reminders",
-  "notifications.description": "Receive a daily reminder for unfinished starred tasks that have synced to Drive.",
-  "notifications.time": "Reminder time",
-  "notifications.enable": "Enable notifications",
-  "notifications.save": "Save reminder time",
-  "notifications.disable": "Disable notifications",
-  "notifications.enabled": "Reminders are enabled for this browser.",
-  "notifications.disabled": "Reminders are not enabled for this browser.",
-  "notifications.unsupported": "Push notifications are unavailable in this browser. Try a supported installed PWA.",
-  "notifications.permission": "Allow notifications in your browser settings, then try again.",
-  "notifications.worker": "The notification worker is not ready. Open the installed app or the production preview and reload once.",
-  "notifications.failed": "The reminder settings could not be saved. Check your connection and try again.",
-
   // --- Common / generic ---
   'common.confirm': 'Confirm',
   'common.cancel': 'Cancel',
@@ -142,8 +120,8 @@ const en = {
   'sync.connecting': 'Connecting',
   'sync.syncing': 'Syncing',
   'sync.synced': 'Synced',
-  'sync.offline': 'Offline — retrying automatically',
-  'sync.reconnect': 'Sign-in required',
+  'sync.offline': 'Offline',
+  'sync.reconnect': 'Reconnect',
   'sync.failed': 'Sync failed',
   'sync.connectTitle': 'Connect to sync data',
   'sync.retryTitle': 'Retry sync',
@@ -223,28 +201,6 @@ const en = {
 };
 
 const fr: Dictionary = {
-  // Backend session and notification messages.
-  "sync.error.configuration": "Configurez l’adresse de l’API dans le frontend, puis redémarrez l’application.",
-  "sync.error.session": "Connectez-vous pour rétablir votre session. Votre travail local est conservé.",
-  "sync.error.permission": "L’accès à Google doit être renouvelé. Reconnectez-vous ; votre travail local est conservé.",
-  "sync.error.account": "Le compte connecté a changé dans un autre onglet. Connectez-vous pour choisir le compte de cette page.",
-  "sync.error.storage": "Les modifications n’ont pas pu être enregistrées sur cet appareil. Gardez cette page ouverte et exportez votre carnet avant de partir.",
-  "sync.error.pending": "De nouvelles modifications attendent la synchronisation. Réessayez de vous déconnecter une fois celle-ci terminée.",
-  "sync.error.invalidRequest": "Le carnet n’a pas pu être accepté. Vérifiez sa taille et son format ; votre travail local est conservé.",
-  "sync.error.origin": "L’origine de l’API ou l’autorisation Google n’est pas configurée correctement.",
-  "notifications.title": "Rappels du matin",
-  "notifications.description": "Recevez un rappel quotidien pour les tâches favorites non terminées synchronisées avec Drive.",
-  "notifications.time": "Heure du rappel",
-  "notifications.enable": "Activer les notifications",
-  "notifications.save": "Enregistrer l’heure du rappel",
-  "notifications.disable": "Désactiver les notifications",
-  "notifications.enabled": "Les rappels sont activés pour ce navigateur.",
-  "notifications.disabled": "Les rappels ne sont pas activés pour ce navigateur.",
-  "notifications.unsupported": "Les notifications push ne sont pas disponibles dans ce navigateur. Essayez une PWA installée compatible.",
-  "notifications.permission": "Autorisez les notifications dans les paramètres du navigateur, puis réessayez.",
-  "notifications.worker": "Le service de notifications n’est pas prêt. Ouvrez l’application installée ou l’aperçu de production et rechargez la page.",
-  "notifications.failed": "Les paramètres du rappel n’ont pas pu être enregistrés. Vérifiez votre connexion et réessayez.",
-
   // --- Commun / générique ---
   'common.confirm': 'Confirmer',
   'common.cancel': 'Annuler',
@@ -354,8 +310,8 @@ const fr: Dictionary = {
   'sync.connecting': 'Connexion…',
   'sync.syncing': 'Synchronisation…',
   'sync.synced': 'Synchronisé',
-  'sync.offline': 'Hors ligne — nouvelle tentative automatique',
-  'sync.reconnect': 'Connexion requise',
+  'sync.offline': 'Hors ligne',
+  'sync.reconnect': 'Reconnecter',
   'sync.failed': 'Échec de la synchronisation',
   'sync.connectTitle': 'Connecter pour synchroniser les données',
   'sync.retryTitle': 'Réessayer la synchronisation',
