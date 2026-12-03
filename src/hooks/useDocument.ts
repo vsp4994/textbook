@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as dbStorage from '../indexedDbStorage';
+import { BackendApiError } from '../api/backendApi';
 import { ACTIVE_USER_STORAGE_KEY, GUEST_DOC_ID_KEY, STARRED_LIST_ID, type AppDocument } from '../types';
 import { mergeDocuments } from '../sync/documentMerge';
 import { createEmptyDocument, migrateDocument } from '../utils/documentUtils';
@@ -18,7 +19,8 @@ export interface UseDocumentReturn {
   setActiveListId: (id: string) => void;
   updateDocument: (updatedDocument: AppDocument, isUserAction?: boolean) => void;
   getCurrentDocument: () => AppDocument | null;
-  setUserDocument: (userId: string, document: AppDocument) => Promise<void>;
+  getOwnerUserId: () => string | null;
+  setUserDocument: (userId: string, document: AppDocument, syncBase?: AppDocument) => Promise<boolean>;
   applySyncResult: (
     userId: string,
     syncStartDocument: AppDocument,
@@ -109,7 +111,7 @@ export const useDocument = (): UseDocumentReturn => {
       ? await dbStorage.saveUserDocument(userId, document)
       : await dbStorage.saveGuestDocument(document);
 
-    setIsDbAvailable(saved || dbStorage.getDbAvailability());
+    setIsDbAvailable(saved);
   }, []);
 
   useEffect(() => {
@@ -130,10 +132,14 @@ export const useDocument = (): UseDocumentReturn => {
         setDocumentState(initialDocument);
 
         // Always persist the migrated (canonical) document on load so legacy fields
-        // (`text`, `depth`, `listItems`, `isList`, `collapsed`...) are scrubbed from
+        // from previous document formats are normalized in
         // local storage too — otherwise stale data lingers in IndexedDB until the
         // next edit or sync rewrites it.
         await persistDocument(initialDocument, storedUserId);
+      } catch {
+        // Leave invalid stored bytes untouched; an empty replacement would hide
+        // recoverable data. The existing storage warning explains the problem.
+        setIsDbAvailable(false);
       } finally {
         setIsLoading(false);
       }
@@ -167,9 +173,10 @@ export const useDocument = (): UseDocumentReturn => {
   );
 
   const getCurrentDocument = useCallback(() => docRef.current, []);
+  const getOwnerUserId = useCallback(() => ownerUserIdRef.current, []);
 
   const setUserDocument = useCallback(
-    async (userId: string, document: AppDocument) => {
+    async (userId: string, document: AppDocument, syncBase?: AppDocument) => {
       const migratedDocument = migrateDocument(document);
 
       ownerUserIdRef.current = userId;
@@ -180,9 +187,13 @@ export const useDocument = (): UseDocumentReturn => {
       // navigate to that account's own last-active list, even if the previous
       // user was on the synthetic Starred view.
       updateActiveListId(migratedDocument.activeListId || migratedDocument.lists[0]?.id || '');
-      await persistDocument(migratedDocument, userId);
+      const saved = syncBase
+        ? await dbStorage.saveSyncedUserDocument(userId, migratedDocument, syncBase)
+        : await dbStorage.saveUserDocument(userId, migratedDocument);
+      setIsDbAvailable(saved);
+      return saved;
     },
-    [persistDocument, setDocumentState, updateActiveListId]
+    [setDocumentState, updateActiveListId]
   );
 
   const applySyncResult = useCallback(
@@ -197,7 +208,8 @@ export const useDocument = (): UseDocumentReturn => {
 
       const latestDocument = docRef.current;
       if (!latestDocument) {
-        await setUserDocument(userId, syncedDocument);
+        const saved = await setUserDocument(userId, syncedDocument, syncedDocument);
+        if (!saved) throw new BackendApiError(0, 'storage_unavailable');
         return { document: syncedDocument, hasPendingLocalChanges: false };
       }
 
@@ -207,7 +219,9 @@ export const useDocument = (): UseDocumentReturn => {
 
       if (!didDocumentChangeDuringSync) {
         setDocumentState(syncedDocument);
-        await persistDocument(syncedDocument, userId);
+        const saved = await dbStorage.saveSyncedUserDocument(userId, syncedDocument, syncedDocument);
+        setIsDbAvailable(saved);
+        if (!saved) throw new BackendApiError(0, 'storage_unavailable');
         return { document: syncedDocument, hasPendingLocalChanges: false };
       }
 
@@ -219,14 +233,20 @@ export const useDocument = (): UseDocumentReturn => {
       );
 
       setDocumentState(mergedWithInFlightEdits);
-      await persistDocument(mergedWithInFlightEdits, userId);
+      const saved = await dbStorage.saveSyncedUserDocument(userId, mergedWithInFlightEdits, syncedDocument);
+      setIsDbAvailable(saved);
+      if (!saved) throw new BackendApiError(0, 'storage_unavailable');
 
       return { document: mergedWithInFlightEdits, hasPendingLocalChanges: true };
     },
-    [persistDocument, setDocumentState, setUserDocument]
+    [setDocumentState, setUserDocument]
   );
 
   const resetAfterLogout = useCallback(async () => {
+    // Finish old guest cleanup before publishing the new guest view. Otherwise
+    // an edit in that new view could be overwritten by late cleanup writes.
+    await dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY);
+    await dbStorage.deleteLegacyDocument();
     const emptyGuestDocument = createEmptyDocument();
 
     ownerUserIdRef.current = null;
@@ -237,9 +257,6 @@ export const useDocument = (): UseDocumentReturn => {
     // Starred view and land on the guest home instead.
     updateActiveListId('');
 
-    // Remove any previous guest content so another person on the same device cannot see it.
-    await dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY);
-    await dbStorage.deleteLegacyDocument();
     await persistDocument(emptyGuestDocument, null);
   }, [persistDocument, setDocumentState, updateActiveListId]);
 
@@ -252,6 +269,7 @@ export const useDocument = (): UseDocumentReturn => {
     setActiveListId: updateActiveListId,
     updateDocument,
     getCurrentDocument,
+    getOwnerUserId,
     setUserDocument,
     applySyncResult,
     resetAfterLogout,
