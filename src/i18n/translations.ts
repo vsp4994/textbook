@@ -184,6 +184,19 @@ const en = {
   'import.error.invalidTaskIn': 'Invalid task title in "{{title}}".',
   'import.error.noTasks': 'No tasks found in this import JSON.',
 
+  // --- Liens partagés ---
+  'link.saveTitle': 'Save Link',
+  'link.urlLabel': 'URL',
+  'link.titleLabel': 'Task title',
+  'link.titlePlaceholder': 'Enter a task title',
+  'link.destinationLabel': 'Destination',
+  'link.selectedDestination': 'Selected: {{path}} / {{list}}',
+  'link.noDestinations': 'No categories are available for saving this link.',
+  'link.invalid': 'This link is invalid or uses an unsupported protocol.',
+  'link.documentChanged': 'The document or account changed. Please select the link again.',
+  'link.saveSuccess': 'Link saved in {{path}} / {{list}}.',
+  'link.saveFailed': 'The link could not be saved. Please try again.',
+
   // --- Move deep-layer errors (moveUtils) ---
   'move.error.taskMustBeInCategory': 'A task can only be moved into a category.',
   'move.error.taskNotFound': 'Task not found.',
@@ -382,6 +395,20 @@ const fr: Dictionary = {
     'Éléments ou sous-catégories invalides dans « {{title}} ».',
   'import.error.invalidTaskIn': 'Titre de tâche invalide dans « {{title}} ».',
   'import.error.noTasks': 'Aucune tâche trouvée dans ce JSON d’importation.',
+
+  // --- Liens partagés ---
+  'link.saveTitle': 'Enregistrer le lien',
+  'link.urlLabel': 'URL',
+  'link.titleLabel': 'Titre de la tâche',
+  'link.titlePlaceholder': 'Saisissez un titre de tâche',
+  'link.destinationLabel': 'Destination',
+  'link.selectedDestination': 'Sélection : {{path}} / {{list}}',
+  'link.noDestinations': 'Aucune catégorie disponible pour enregistrer ce lien.',
+  'link.invalid': 'Ce lien est invalide ou utilise un protocole non pris en charge.',
+  'link.documentChanged':
+    'Le document ou le compte a changé. Sélectionnez à nouveau le lien.',
+  'link.saveSuccess': 'Lien enregistré dans {{path}} / {{list}}.',
+  'link.saveFailed': 'Le lien n’a pas pu être enregistré. Réessayez.',
 
   // --- Erreurs profondes de déplacement (moveUtils) ---
   'move.error.taskMustBeInCategory':

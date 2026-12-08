@@ -48,6 +48,17 @@ export default defineConfig({
             purpose: 'any maskable',
           },
         ],
+
+        share_target: {
+          action: '/textbook/',
+          method: 'GET',
+          enctype: 'application/x-www-form-urlencoded',
+          params: {
+            title: 'shared_title',
+            text: 'shared_text',
+            url: 'shared_url',
+          },
+        },
       },
     }),
   ],

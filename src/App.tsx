@@ -1,5 +1,5 @@
 import { type ChangeEvent, type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Category as CategoryComponent, EmptyState, Icon, Modal, MoveModal, ReorderList, StarredList, Toast, TodoItem, type ToastSeverity } from './components';
+import { Category as CategoryComponent, EmptyState, Icon, Modal, MoveModal, ReorderList, SaveLinkModal, StarredList, Toast, TodoItem, type ToastSeverity } from './components';
 import { useDocument, type UseDocumentReturn } from './hooks/useDocument';
 import { useHorizontalSwipe, useIsMobileDevice, useTextPrompt } from './hooks';
 import { useKeyboardShortcuts } from './keyboard';
@@ -14,6 +14,7 @@ import {
   deleteCategoryRecursive,
   deleteCheckedTodoItems,
   deleteTodoItem,
+  findCategoryById,
   MAX_LIST_TITLE_LENGTH,
   updateCategoriesRecursive,
   updateTodoItems,
@@ -31,6 +32,9 @@ import { generateUUID } from './utils/uuid';
 import { SyncPanel } from './components/SyncPanel';
 import type { SearchNavigationTarget, SearchResult } from './search';
 import { createImportedList } from './importTextbookJson';
+import { buildLinkDestinationSections } from './utils/linkDestinations';
+import type { LinkDestinationNode } from './utils/linkDestinations';
+import { readSharedLinkPayload } from './utils/sharedLink';
 import {
   I18nProvider,
   localizeErrorMessage,
@@ -116,8 +120,10 @@ const AppContent = ({ document }: AppContentProps) => {
   const {
     doc,
     activeListId,
+    getCurrentDocument,
     isLoading,
     isDbAvailable,
+    ownerUserId,
     setActiveListId,
     updateDocument,
   } = document;
@@ -162,6 +168,16 @@ const AppContent = ({ document }: AppContentProps) => {
 
   const { t } = useI18n();
 
+  const scheduleSearchRevealClear = (delayMs: number): void => {
+    if (searchRevealClearTimerRef.current !== null) {
+      window.clearTimeout(searchRevealClearTimerRef.current);
+    }
+    searchRevealClearTimerRef.current = window.setTimeout(() => {
+      setSearchReveal(null);
+      searchRevealClearTimerRef.current = null;
+    }, delayMs);
+  };
+
   // Pending category-title prompt (replacement for the native prompt()).
   type CategoryPromptState =
     | { kind: 'root' }
@@ -179,10 +195,70 @@ const AppContent = ({ document }: AppContentProps) => {
   // clears this; the model (destination sections + entity title) is rebuilt from
   // the live document each time the picker opens so it is always in sync.
   const [moveEntity, setMoveEntity] = useState<MoveEntity | null>(null);
+  const [saveLinkState, setSaveLinkState] = useState<{
+    url: string;
+    title: string;
+    documentId: string;
+    ownerUserId: string | null;
+  } | null>(null);
+  const [isSavingLink, setIsSavingLink] = useState(false);
+  const isSavingLinkRef = useRef(false);
   const moveModel = useMemo(
     () => (doc && moveEntity ? buildMoveModel(moveEntity, doc) : null),
     [doc, moveEntity]
   );
+  const linkDestinationSections = useMemo(
+    () => buildLinkDestinationSections(doc?.lists ?? []),
+    [doc]
+  );
+  const shareProcessedRef = useRef(false);
+  const searchRevealClearTimerRef = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (searchRevealClearTimerRef.current !== null) {
+      window.clearTimeout(searchRevealClearTimerRef.current);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isLoading || !doc || shareProcessedRef.current) return;
+
+    const parameters = new URLSearchParams(window.location.search);
+    const hasShareParameters =
+      parameters.has('shared_title') ||
+      parameters.has('shared_text') ||
+      parameters.has('shared_url');
+    if (!hasShareParameters) {
+      shareProcessedRef.current = true;
+      return;
+    }
+
+    shareProcessedRef.current = true;
+    const sharedLink = readSharedLinkPayload(window.location.search);
+    parameters.delete('shared_title');
+    parameters.delete('shared_text');
+    parameters.delete('shared_url');
+    const cleanedUrl = `${window.location.pathname}${
+      parameters.toString() ? `?${parameters.toString()}` : ''
+    }${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', cleanedUrl);
+
+    if (!sharedLink) {
+      window.setTimeout(() => showToast('error', t('link.invalid')), 0);
+      return;
+    }
+
+    window.setTimeout(
+      () =>
+        setSaveLinkState({
+          url: sharedLink.url,
+          title: sharedLink.title,
+          documentId: doc.documentId,
+          ownerUserId,
+        }),
+      0
+    );
+  }, [doc, isLoading, ownerUserId, showToast, t]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -658,7 +734,7 @@ const AppContent = ({ document }: AppContentProps) => {
       focusCategoryId: outcome.focusCategoryId,
       focusTodoId: outcome.focusTodoId,
     });
-    window.setTimeout(() => setSearchReveal(null), 0);
+    scheduleSearchRevealClear(0);
 
     updateDocument({ ...outcome.document, activeListId: outcome.targetListId }, true);
 
@@ -674,6 +750,83 @@ const AppContent = ({ document }: AppContentProps) => {
         )}
       </>
     );
+  };
+
+  const handleSaveLink = (title: string, destination: LinkDestinationNode): void => {
+    if (isSavingLinkRef.current || !saveLinkState) return;
+
+    const latestDocument = getCurrentDocument();
+    if (
+      !latestDocument ||
+      latestDocument.documentId !== saveLinkState.documentId ||
+      ownerUserId !== saveLinkState.ownerUserId
+    ) {
+      showToast('error', t('link.documentChanged'));
+      return;
+    }
+
+    const targetList = latestDocument.lists.find((list) => list.id === destination.listId);
+    const targetCategory = targetList
+      ? findCategoryById(targetList.categories, destination.categoryId)
+      : null;
+    if (!targetList || !targetCategory) {
+      showToast('error', t('link.documentChanged'));
+      return;
+    }
+
+    isSavingLinkRef.current = true;
+    setIsSavingLink(true);
+    try {
+      const task: TodoItemType = {
+        id: generateUUID(),
+        title,
+        description: saveLinkState.url,
+        completed: false,
+        starred: false,
+      };
+      const updatedLists = latestDocument.lists.map((list) =>
+        list.id === targetList.id
+          ? {
+            ...list,
+            categories: updateCategoriesRecursive(
+              list.categories,
+              targetCategory.id,
+              (category) => ({ items: [...category.items, task] })
+            ),
+          }
+          : list
+      );
+
+      setActiveListId(targetList.id);
+      const token = searchRevealTokenRef.current + 1;
+      searchRevealTokenRef.current = token;
+      setSearchReveal({
+        token,
+        listId: targetList.id,
+        expandCategoryIds: destination.categoryPath,
+        focusTodoId: task.id,
+        shouldHighlight: true,
+      });
+      updateDocument({
+        ...latestDocument,
+        lists: updatedLists,
+        activeListId: targetList.id,
+      });
+      setSaveLinkState(null);
+      scheduleSearchRevealClear(4000);
+      showToast(
+        'success',
+        t('link.saveSuccess', {
+          path: destination.breadcrumb.join(' / '),
+          list: targetList.title,
+        })
+      );
+    } catch {
+      showToast('error', t('link.saveFailed'));
+    } finally {
+      isSavingLinkRef.current = false;
+      setIsSavingLink(false);
+    }
   };
 
   const handleAddTodoAfter = (categoryId: string, afterItemId: string) => {
@@ -842,7 +995,7 @@ const AppContent = ({ document }: AppContentProps) => {
     // Release the UI-only reveal once React has committed the expansion/scroll;
     // the expansion permanently flipped the categories' session-only fold state,
     // so nothing collapses back and no auto-scroll lingers.
-    window.setTimeout(() => setSearchReveal(null), 4000);
+    scheduleSearchRevealClear(4000);
   };
 
   const handleModalClose = () => {
@@ -948,7 +1101,8 @@ const AppContent = ({ document }: AppContentProps) => {
       !modalConfig.isOpen &&
       !tabMenuOpen &&
       !openDropdownId &&
-      !moveEntity,
+      !moveEntity &&
+      !saveLinkState,
     onSwipeLeft: () => openAdjacentList(1),
     onSwipeRight: () => openAdjacentList(-1),
     shouldIgnoreTarget: (target) =>
@@ -974,7 +1128,8 @@ const AppContent = ({ document }: AppContentProps) => {
       !modalConfig.isOpen &&
       !tabMenuOpen &&
       !openDropdownId &&
-      !moveEntity,
+      !moveEntity &&
+      !saveLinkState,
   });
 
   if (isLoading) {
@@ -1226,6 +1381,17 @@ const AppContent = ({ document }: AppContentProps) => {
       >
         {listTitlePrompt.renderField()}
       </Modal>
+
+      {saveLinkState && (
+        <SaveLinkModal
+          url={saveLinkState.url}
+          initialTitle={saveLinkState.title}
+          sections={linkDestinationSections}
+          isSaving={isSavingLink}
+          onClose={() => setSaveLinkState(null)}
+          onSave={handleSaveLink}
+        />
+      )}
 
       {moveModel && (
         <MoveModal

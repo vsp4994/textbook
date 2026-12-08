@@ -1852,6 +1852,72 @@ body {
     cursor: not-allowed;
 }
 
+.save-link-modal-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.save-link-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: $text-color;
+    font-size: 0.9rem;
+    font-weight: 600;
+
+    input,
+    .save-link-url {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 9px 10px;
+        border: 1px solid $border-color;
+        border-radius: $border-radius;
+        background-color: $bg-color;
+        color: $text-color;
+        font: inherit;
+        font-weight: 400;
+    }
+
+    input:focus {
+        outline: none;
+        border-color: $primary-color;
+    }
+
+    .save-link-url {
+        overflow-wrap: anywhere;
+        user-select: text;
+    }
+}
+
+.save-link-field-label {
+    color: $text-color;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.save-link-destination {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    .move-destination-list {
+        max-height: 34vh;
+        margin: 0;
+        padding: 0;
+    }
+}
+
+.save-link-selected-destination {
+    margin: 0;
+    color: $primary-color;
+    font-size: 0.82rem;
+}
+
+.save-link-actions {
+    justify-content: flex-end;
+}
+
 // Move-destination picker (the "Move to ..." modal). It has no confirm/cancel
 // row: every destination is a button that performs the move on click, so the
 // list is the whole interaction surface. The current list is labelled and the
@@ -1935,6 +2001,14 @@ body {
                     color: $primary-color;
                 }
             }
+
+            &--empty {
+                cursor: default;
+
+                &:hover {
+                    background-color: transparent;
+                }
+            }
         }
 
         .move-section-body {
@@ -1972,11 +2046,21 @@ body {
             opacity: 0.65;
         }
 
+        &.is-selected {
+            background-color: rgba($primary-color, 0.14);
+            color: $primary-color;
+        }
+
         .move-destination-current {
             margin-left: auto;
             color: $primary-color;
             font-size: 0.78rem;
             font-weight: 600;
+        }
+
+        .move-destination-selected {
+            margin-left: auto;
+            color: $primary-color;
         }
 
         &.move-destination--root {

@@ -80,6 +80,12 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     }
   }, [focusInputId, item.id, setFocusInputId]);
 
+  useLayoutEffect(() => {
+    if (searchTarget?.focusTodoId === item.id && rootRef.current) {
+      rootRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [item.id, searchTarget]);
+
   // Focus the description editor whenever it opens (via "Add Description" or
   // the description chip) so the user can start typing right away — but only
   // on devices with a hardware keyboard. On touch (coarse pointer) devices
