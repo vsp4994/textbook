@@ -672,9 +672,9 @@ body {
         // italic so the entity and destination stand out and wrap to multiple
         // lines on small screens (never truncated).
         .toast-title {
-            color: $text-color;
+            color: $primary-color;
             font-weight: 700;
-            font-style: italic;
+            font-style: bold;
         }
     }
 

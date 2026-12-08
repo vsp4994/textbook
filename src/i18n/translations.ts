@@ -190,11 +190,11 @@ const en = {
   'link.titleLabel': 'Task title',
   'link.titlePlaceholder': 'Enter a task title',
   'link.destinationLabel': 'Destination',
-  'link.selectedDestination': 'Selected: {{path}} / {{list}}',
+  'link.selectedDestination': 'Selected: {{list}} / {{path}}',
   'link.noDestinations': 'No categories are available for saving this link.',
   'link.invalid': 'This link is invalid or uses an unsupported protocol.',
   'link.documentChanged': 'The document or account changed. Please select the link again.',
-  'link.saveSuccess': 'Link saved in {{path}} / {{list}}.',
+  'link.saveSuccess': 'Link saved in {{list}} / {{path}}.',
   'link.saveFailed': 'The link could not be saved. Please try again.',
 
   // --- Move deep-layer errors (moveUtils) ---
@@ -402,12 +402,12 @@ const fr: Dictionary = {
   'link.titleLabel': 'Titre de la tâche',
   'link.titlePlaceholder': 'Saisissez un titre de tâche',
   'link.destinationLabel': 'Destination',
-  'link.selectedDestination': 'Sélection : {{path}} / {{list}}',
+  'link.selectedDestination': 'Sélection : {{list}} / {{path}}',
   'link.noDestinations': 'Aucune catégorie disponible pour enregistrer ce lien.',
   'link.invalid': 'Ce lien est invalide ou utilise un protocole non pris en charge.',
   'link.documentChanged':
     'Le document ou le compte a changé. Sélectionnez à nouveau le lien.',
-  'link.saveSuccess': 'Lien enregistré dans {{path}} / {{list}}.',
+  'link.saveSuccess': 'Lien enregistré dans {{list}} / {{path}}.',
   'link.saveFailed': 'Le lien n’a pas pu être enregistré. Réessayez.',
 
   // --- Erreurs profondes de déplacement (moveUtils) ---

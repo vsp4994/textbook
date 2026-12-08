@@ -69,11 +69,6 @@ const findTodoAcrossLists = (lists: TodoList[], todoId: string): TodoItemType | 
   return null;
 };
 
-// Destination part of the success toast after a move, e.g. "Groceries / Daily"
-// (a category inside a list) or "the top level of "Daily"" (a Main Category
-// move). Titles are wrapped in <em class="toast-title"> so the toast renders
-// them emphasised and lets them wrap across multiple lines instead of
-// truncating, even on small screens.
 const describeMoveDestTitle = (
   t: TFunction,
   target: MoveTarget,
@@ -82,20 +77,17 @@ const describeMoveDestTitle = (
   const list = document.lists.find((l) => l.id === target.listId);
   const listTitle = list?.title ?? t('move.dest.fallbackList');
   if (target.kind === 'list-root') {
-    return <em className="toast-title">{t('move.dest.topLevel', { list: listTitle })}</em>;
+    return <span className="toast-title">{t('move.dest.topLevel', { list: listTitle })}</span>;
   }
   const path = getCategoryTitlePath(list?.categories ?? [], target.categoryId);
   const categoryTitle = path[path.length - 1] ?? t('move.dest.fallbackCategory');
   return (
-    <em className="toast-title">
-      {categoryTitle} / {listTitle}
-    </em>
+    <span className="toast-title">
+      {listTitle} / {categoryTitle}
+    </span>
   );
 };
 
-// Replaces a single {{placeholder}} in a translated template with a rich
-// ReactNode (e.g. the destination <em> inside the move toast). Plain string
-// `t()` covers every other interpolation need.
 const interpolateRichNode = (
   template: string,
   placeholder: string,
@@ -742,7 +734,7 @@ const AppContent = ({ document }: AppContentProps) => {
       'success',
       <>
         {moveEntity.kind === 'task' ? t('task.entityTask') : t('task.entityCategory')}{' '}
-        <em className="toast-title">{moveModel.entityTitle}</em>{' '}
+        <span className="toast-title">{moveModel.entityTitle}</span>{' '}
         {interpolateRichNode(
           t('task.movedToast'),
           'dest',
