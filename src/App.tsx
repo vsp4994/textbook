@@ -317,10 +317,9 @@ const AppContent = ({ document }: AppContentProps) => {
   const showDocDiagnostics =
     import.meta.env.DEV || currentUser?.emailAddress === 'vsp4994@gmail.com';
 
-  // The Import JSON feature is hidden for everyone while running the local dev
-  // server and always hidden for the maintainer account, so it stays out of the
-  // way during development without being exposed to other production users.
-  const hideImportFeature =
+  // The Import JSON feature is available only in local development and for the
+  // maintainer account.
+  const showImportFeature =
     import.meta.env.DEV || currentUser?.emailAddress === 'vsp4994@gmail.com';
 
   // Size / JSON-line / task-count of the document backing the app. Recomputed
@@ -659,9 +658,6 @@ const AppContent = ({ document }: AppContentProps) => {
       focusCategoryId: outcome.focusCategoryId,
       focusTodoId: outcome.focusTodoId,
     });
-    if (outcome.focusTodoId) {
-      setFocusInputId(outcome.focusTodoId);
-    }
     window.setTimeout(() => setSearchReveal(null), 0);
 
     updateDocument({ ...outcome.document, activeListId: outcome.targetListId }, true);
@@ -761,6 +757,7 @@ const AppContent = ({ document }: AppContentProps) => {
       categoryId={categoryId}
       focusInputId={focusInputId}
       setFocusInputId={setFocusInputId}
+      searchTarget={searchReveal}
       openDropdownId={openDropdownId}
       onUpdateTodo={handleUpdateTodo}
       onDeleteTodo={handleDeleteTodo}
@@ -834,6 +831,7 @@ const AppContent = ({ document }: AppContentProps) => {
       expandCategoryIds: result.categoryIds,
       focusCategoryId: result.kind === 'category' ? result.id : undefined,
       focusTodoId: result.todoId,
+      shouldHighlight: true,
     });
 
     if (result.todoId) {
@@ -844,7 +842,7 @@ const AppContent = ({ document }: AppContentProps) => {
     // Release the UI-only reveal once React has committed the expansion/scroll;
     // the expansion permanently flipped the categories' session-only fold state,
     // so nothing collapses back and no auto-scroll lingers.
-    window.setTimeout(() => setSearchReveal(null), 0);
+    window.setTimeout(() => setSearchReveal(null), 4000);
   };
 
   const handleModalClose = () => {
@@ -1070,7 +1068,7 @@ const AppContent = ({ document }: AppContentProps) => {
             <Icon name="ri-add-line" /> {t('app.addList')}
           </button>
 
-          {!hideImportFeature && (
+          {showImportFeature && (
             <>
               <input
                 ref={importFileInputRef}
@@ -1252,4 +1250,3 @@ export default function App() {
     </I18nProvider>
   );
 }
-

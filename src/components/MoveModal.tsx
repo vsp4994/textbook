@@ -135,6 +135,9 @@ export const MoveModal: React.FC<MoveModalProps> = ({ title, sections, onClose, 
                     >
                       <Icon name={node.disabled ? 'ri-lock-line' : 'ri-corner-down-right-line'} size={16} />
                       <span>{node.title}</span>
+                      {node.isCurrent && (
+                        <span className="move-destination-current">{t('move.current')}</span>
+                      )}
                     </button>
                   ))}
                 </div>

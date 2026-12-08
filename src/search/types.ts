@@ -40,4 +40,6 @@ export interface SearchNavigationTarget {
   focusCategoryId?: string;
   /** Present for task results; focuses + scrolls that task. */
   focusTodoId?: string;
+  /** Ajoute un contour temporaire autour du résultat recherché. */
+  shouldHighlight?: boolean;
 }

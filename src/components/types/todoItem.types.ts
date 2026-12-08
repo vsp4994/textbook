@@ -1,4 +1,5 @@
 import type { TodoItemType } from "../../types";
+import type { SearchNavigationTarget } from "../../search/types";
 
 export interface ModalConfig {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export interface TodoItemProps {
   categoryId?: string;
   focusInputId: string | null;
   setFocusInputId: (id: string | null) => void;
+  searchTarget?: SearchNavigationTarget | null;
   openDropdownId: string | null;
   onUpdateTodo: (todoId: string, mutation: (item: TodoItemType) => Partial<TodoItemType>) => void;
   onDeleteTodo: (todoId: string) => void;

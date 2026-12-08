@@ -1021,6 +1021,12 @@ body {
     }
 }
 
+.search-result-highlight {
+    outline: 2px solid $primary-color;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px rgba($primary-color, 0.22);
+}
+
 .todo-row {
     display: flex;
     align-items: center;
@@ -1964,6 +1970,13 @@ body {
             color: $text-muted;
             cursor: not-allowed;
             opacity: 0.65;
+        }
+
+        .move-destination-current {
+            margin-left: auto;
+            color: $primary-color;
+            font-size: 0.78rem;
+            font-weight: 600;
         }
 
         &.move-destination--root {

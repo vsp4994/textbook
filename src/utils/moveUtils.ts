@@ -45,6 +45,7 @@ export interface MoveNode {
   depth: number;
   disabled: boolean;
   disabledReason?: string;
+  isCurrent?: boolean;
 }
 
 /** One list's block of destinations in the modal. */
@@ -223,14 +224,16 @@ const appendCategoryToChild = (
 const makeNode = (
   listId: string,
   category: Category,
-  disabledReason?: string
+  disabledReason?: string,
+  isCurrent = false
 ): MoveNode => ({
   target: { kind: 'category', listId, categoryId: category.id },
   id: category.id,
   title: category.title,
   depth: category.depth,
-  disabled: disabledReason !== undefined,
+  disabled: disabledReason !== undefined || isCurrent,
   disabledReason,
+  isCurrent,
 });
 
 const makeSection = (
@@ -260,6 +263,8 @@ const walkDestinations = (
     excludeNodeIds: Set<string>;
     /** Skip this node and its entire subtree (e.g. own descendants — cycles). */
     pruneSubtreeIds: Set<string>;
+    /** Keep the source node visible, but disabled, because it is a no-op destination. */
+    disabledNodeIds: Set<string>;
     depthCheck: (category: Category) => boolean;
   },
   nodes: MoveNode[]
@@ -267,6 +272,9 @@ const walkDestinations = (
   for (const category of categories) {
     if (options.pruneSubtreeIds.has(category.id)) continue;
     if (options.excludeNodeIds.has(category.id)) {
+      if (options.disabledNodeIds.has(category.id)) {
+        nodes.push(makeNode(listId, category, undefined, true));
+      }
       // Hidden row (no-op / would-be cycle), but its other branches remain
       // valid homes — e.g. a task's current parent still contains the
       // subcategories the task could move into.
@@ -310,6 +318,7 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
           list.categories,
           {
             excludeNodeIds: new Set([taskLocation.categoryId]),
+            disabledNodeIds: new Set([taskLocation.categoryId]),
             pruneSubtreeIds: new Set(),
             depthCheck: () => true,
           },
@@ -373,6 +382,7 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
         list.categories,
         {
           excludeNodeIds,
+          disabledNodeIds: new Set([movedCategory.id]),
           pruneSubtreeIds,
           depthCheck: (category) => fitsUnder(category.depth, subtreeDepth) === undefined,
         },
@@ -494,7 +504,6 @@ export const moveCategory = (doc: AppDocument, categoryId: string, target: MoveT
     focusCategoryId: categoryId,
   };
 };
-
 
 
 

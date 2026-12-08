@@ -28,6 +28,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   categoryId,
   focusInputId,
   setFocusInputId,
+  searchTarget,
   openDropdownId,
   onUpdateTodo,
   onDeleteTodo,
@@ -158,10 +159,21 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   const handleTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     onUpdateTodo(item.id, () => ({ title: e.target.value }));
   };
-  const handleTitlePaste = (
+  const handleTitlePaste = async (
     e: React.ClipboardEvent<HTMLInputElement>
-  ) => {
-    const pastedText = e.clipboardData.getData('text/plain');
+  ): Promise<void> => {
+    e.preventDefault();
+    const input = e.currentTarget;
+
+    let pastedText =
+      e.clipboardData.getData('text/plain') || e.clipboardData.getData('text');
+    if (!pastedText) {
+      try {
+        pastedText = await navigator.clipboard.readText();
+      } catch {
+        return;
+      }
+    }
 
     const pastedTasks = pastedText
       .split(/\r\n|\r|\n/)
@@ -170,10 +182,8 @@ export const TodoItem: React.FC<TodoItemProps> = ({
 
     if (!categoryId || pastedTasks.length < 2) return;
 
-    e.preventDefault();
-
-    const start = e.currentTarget.selectionStart ?? item.title.length;
-    const end = e.currentTarget.selectionEnd ?? start;
+    const start = input.selectionStart ?? item.title.length;
+    const end = input.selectionEnd ?? start;
 
     const combinedText =
       item.title.slice(0, start) +
@@ -398,7 +408,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     <div
       key={item.id}
       ref={rootRef}
-      className={`todo-item${descriptionOpen ? ' is-description-open' : ''}${hasDescription ? ' has-description' : ''}`}
+      className={`todo-item${descriptionOpen ? ' is-description-open' : ''}${hasDescription ? ' has-description' : ''}${searchTarget?.shouldHighlight && searchTarget.focusTodoId === item.id ? ' search-result-highlight' : ''}`}
     >
       <div className="todo-row">
         {showCheckboxes && (

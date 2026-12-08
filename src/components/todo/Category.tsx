@@ -132,6 +132,7 @@ export const Category: React.FC<CategoryProps> = ({
     // Open the category for the session so the freshly added task is visible,
     // without persisting the fold state.
     setUiCollapsed(false);
+    setOpenDropdownId(null);
     setFocusInputId(newTodoId);
   };
 
@@ -221,7 +222,7 @@ export const Category: React.FC<CategoryProps> = ({
   }
 
   return (
-    <div key={category.id} ref={rootRef} className={`category-card depth-${category.depth}${openDropdownId === category.id ? ' dropdown-open' : ''}`}>
+    <div key={category.id} ref={rootRef} className={`category-card depth-${category.depth}${openDropdownId === category.id ? ' dropdown-open' : ''}${searchTarget?.shouldHighlight && searchTarget.focusCategoryId === category.id ? ' search-result-highlight' : ''}`}>
       <div className="category-header">
         <div className="category-meta">
           <button className="category-header-title-button" onClick={handleCategoryTitleClick} type='button'>
