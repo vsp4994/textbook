@@ -39,26 +39,23 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   onPasteTodoLines,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
   const chipTextRef = useRef<HTMLSpanElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const descriptionCopyTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [descriptionCopied, setDescriptionCopied] = useState(false);
-  const [descriptionOpen, setDescriptionOpen] = useState(false);
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
+  const [descriptionModalOpen, setDescriptionModalOpen] = useState(false);
+  const [descriptionModalView, setDescriptionModalView] = useState<'preview' | 'edit'>('preview');
   // While the user types a name into a link-only task's (empty) title, keep
   // the editable input instead of swapping to the link on the first character,
   // which would drop focus mid-typing. Cleared on blur.
   const [titleEditing, setTitleEditing] = useState(false);
-  const [descriptionScrollable, setDescriptionScrollable] = useState(false);
   const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   const [pendingPaste, setPendingPaste] = useState<{
     tasks: string[];
     singleLine: string;
   } | null>(null);
-  const previewDialogRef = useRef<HTMLDialogElement | null>(null);
   const { t } = useI18n();
 
   // Opens the task 3-dot menu upward (instead of downward) when it would
@@ -75,6 +72,17 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!descriptionModalOpen) return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDescriptionModalOpen(false);
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [descriptionModalOpen]);
+
+  useEffect(() => {
     if (focusInputId === item.id && inputRef.current) {
       inputRef.current.focus();
       setFocusInputId(null);
@@ -86,54 +94,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
       rootRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [item.id, searchTarget]);
-
-  // Focus the description editor whenever it opens (via "Add Description" or
-  // the description chip) so the user can start typing right away — but only
-  // on devices with a hardware keyboard. On touch (coarse pointer) devices
-  // auto-focus pops the software keyboard, which is wrong when the user opens
-  // the description just to read/scroll; they tap the textarea to type.
-  useEffect(() => {
-    if (window.matchMedia('(pointer: coarse)').matches) return;
-    if (descriptionOpen && descriptionRef.current) {
-      descriptionRef.current.focus();
-    }
-  }, [descriptionOpen]);
-
-  // The blur handler keeps the editor open when the user switches to another
-  // app (see handleDescriptionBlur), so on returning to the app restore focus
-  // to the textarea. The browser usually restores focus itself, but this
-  // guarantees the user can resume typing in the (still open) description.
-  // Skipped on touch devices: returning must not pop the software keyboard
-  // again — the user taps the textarea to resume typing.
-  useEffect(() => {
-    if (window.matchMedia('(pointer: coarse)').matches) return;
-    const handleWindowFocus = () => {
-      if (descriptionOpen && descriptionRef.current && document.activeElement !== descriptionRef.current) {
-        descriptionRef.current.focus();
-      }
-    };
-    window.addEventListener('focus', handleWindowFocus);
-    return () => window.removeEventListener('focus', handleWindowFocus);
-  }, [descriptionOpen]);
-
-  // The expand button is only useful when the textarea has a scrollbar (text to
-  // scroll), so only show it then. A ResizeObserver tracks the height change
-  // between the collapsed 100px and expanded 400px editor, and the effect also
-  // re-runs whenever the description text changes.
-  useLayoutEffect(() => {
-    const el = descriptionRef.current;
-    if (!descriptionOpen || !el) {
-      setDescriptionScrollable(false);
-      return;
-    }
-
-    const update = () => setDescriptionScrollable(el.scrollHeight > el.clientHeight + 1);
-    update();
-
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [descriptionOpen, descriptionExpanded, item.description]);
 
   // Whether the single-line description chip truncates its text. The ellipsis
   // and the fade in the chip's right corner are only relevant when the
@@ -267,7 +227,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   // and while it is actively being typed (titleEditing).
   const descriptionLinkUrl = getLinkOnlyUrl(item.description);
   const showLinkTitle = Boolean(
-    descriptionLinkUrl && !descriptionOpen && !titleEditing && item.title.trim()
+    descriptionLinkUrl && !descriptionModalOpen && !titleEditing && item.title.trim()
   );
 
   // When a task's title is cleared (it still carries a description), the input
@@ -280,9 +240,14 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     onUpdateTodo(item.id, () => ({ description: e.target.value }));
   };
 
-  const handleDescriptionToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const openDescriptionModal = (
+    view: 'preview' | 'edit',
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
     e.stopPropagation();
-    setDescriptionOpen((open) => !open);
+    setOpenDropdownId(null);
+    setDescriptionModalView(view);
+    setDescriptionModalOpen(true);
   };
 
   const handleMoreToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -291,54 +256,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   };
 
   const handleAddDescriptionClick = (e: React.MouseEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    setOpenDropdownId(null);
-    // Always open. The editor hides itself on blur (click-away), matching the
-    // way the title/notes input only shows while it's being edited.
-    setDescriptionOpen(true);
-  };
-
-  const handleDescriptionBlur = (e: React.FocusEvent<HTMLTextAreaElement>) => {
-    if (previewDialogRef.current?.open) return;
-    // Focusing the title to rename the task must not close the editor. For
-    // pure-link tasks the title is only editable while the description stays
-    // open (otherwise the title collapses back into the link), so keep the
-    // editor open when focus moves into the title input — recognized via
-    // relatedTarget, the element that just received focus. Other tasks keep
-    // the existing click-away behavior unchanged.
-    const nextFocusTarget = e.relatedTarget as Node | null;
-    if (
-      descriptionLinkUrl &&
-      nextFocusTarget &&
-      inputRef.current?.contains(nextFocusTarget)
-    ) {
-      return;
-    }
-    // The blur event fires both when the user clicks elsewhere in the app
-    // (click-away) and when they switch to another app/window. Only the former
-    // should close the editor: when the window itself loses focus,
-    // document.hasFocus() is false, so keep the editor open so the user can
-    // resume typing where they left off when they return to TextBook.
-    if (!document.hasFocus()) return;
-
-    // Collapse back to 100px so the next open always starts collapsed, and
-    // close the editor (click-away) matching the title/notes input behavior.
-    setDescriptionExpanded(false);
-    setDescriptionOpen(false);
-  };
-
-  // Expands/collapses the description textarea between 100px and 400px. The
-  // native drag handle is hidden (resize: none), so this floating button is the
-  // expand control on all screen sizes, mirroring the notes textarea's button.
-  const handleDescriptionExpandClick = () => {
-    setDescriptionExpanded((expanded) => {
-      // If there's nothing to scroll to and nothing expands, there's no reason
-      // to show the expand affordance — dismiss the task menu instead.
-      if (!expanded && descriptionRef.current && !descriptionScrollable) {
-        setOpenDropdownId(null);
-      }
-      return !expanded;
-    });
+    openDescriptionModal('edit', e);
   };
 
   const getCopyText = (): string => item.title || '';
@@ -383,9 +301,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1500);
   };
 
-  // Copies the task's description from the open textarea editor. Rendered only
-  // while the editor is open, so the button's pointerdown preventDefault keeps
-  // focus in the textarea and stops the blur handler from closing the editor.
   const handleDescriptionCopyClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     const text = item.description || '';
@@ -412,10 +327,10 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   };
 
   return (
-    <div
+      <div
       key={item.id}
       ref={rootRef}
-      className={`todo-item${descriptionOpen ? ' is-description-open' : ''}${hasDescription ? ' has-description' : ''}${searchTarget?.shouldHighlight && searchTarget.focusTodoId === item.id ? ' search-result-highlight' : ''}`}
+        className={`todo-item${descriptionModalOpen ? ' is-description-open' : ''}${hasDescription ? ' has-description' : ''}${searchTarget?.shouldHighlight && searchTarget.focusTodoId === item.id ? ' search-result-highlight' : ''}`}
     >
       <div className="todo-row">
         {showCheckboxes && (
@@ -462,15 +377,12 @@ export const TodoItem: React.FC<TodoItemProps> = ({
           <button
             className="icon-btn secondary"
             type="button"
-            // Keep focus on the textarea while the eye is clicked so the blur
-            // handler doesn't close (then reopen) the editor; the toggle below
-            // is what decides open vs closed.
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={handleDescriptionToggle}
-            title={descriptionOpen ? t('task.hideDescription') : t('task.showDescription')}
-            aria-label={descriptionOpen ? t('task.hideDescription') : t('task.showDescription')}
+            onClick={(e) => openDescriptionModal('preview', e)}
+            aria-haspopup="dialog"
+            title={t('task.openDescription')}
+            aria-label={t('task.openDescription')}
           >
-            <Icon name="ri-quote-text" />
+            <Icon name="ri-eye-line" />
           </button>
         )}
 
@@ -528,19 +440,14 @@ export const TodoItem: React.FC<TodoItemProps> = ({
         </div>
       </div>
 
-      {/* The chip is the collapsed state and the editor is the open state, so
-          only one is ever visible. Clicking the chip opens the editor. (It is
-          skipped for link-only tasks — their primary/underlined title already
-          signals the linked description, and opening it is the quote button.) */}
-      {hasDescription && !descriptionOpen && !descriptionLinkUrl && (
+      {hasDescription && !descriptionLinkUrl && (
         <button
           type="button"
           className="todo-description-chip"
-          // Keep focus on the textarea while the chip is clicked so the blur
-          // handler doesn't close (then reopen) the editor.
-          onPointerDown={(e) => e.preventDefault()}
-          onClick={handleDescriptionToggle}
-          title={t('task.showDescription')}
+          onClick={(e) => openDescriptionModal('preview', e)}
+          aria-haspopup="dialog"
+          title={t('task.openDescription')}
+          aria-label={t('task.openDescription')}
         >
           <span ref={chipTextRef} className="todo-description-chip__text">
             {item.description}
@@ -549,86 +456,90 @@ export const TodoItem: React.FC<TodoItemProps> = ({
         </button>
       )}
 
-      {descriptionOpen && (
-        <div className="todo-description-wrap">
-          <dialog ref={previewDialogRef} className="markdown-preview-dialog">
-            <div className="markdown-preview-header">
-              {/* Task title naming the preview — truncated with an ellipsis if
-                  it's long, so the close button always stays in place. */}
-              <span className="markdown-preview-title" title={item.title}>
-                {item.title || t('task.preview')}
-              </span>
-
-              <form method="dialog">
-                <button
-                  type="submit"
-                  className="icon-btn secondary"
-                  title={t('task.closePreview')}
-                  aria-label={t('task.closePreview')}
-                >
-                  <Icon name="ri-close-line" />
-                </button>
-              </form>
-            </div>
-
-            <div className="markdown-preview-content">
-              <ReactMarkdown remarkPlugins={[remarkBreaks, remarkGfm]}>
-                {item.description || t('task.nothingToPreview')}
-              </ReactMarkdown>
-            </div>
-          </dialog>
-          <textarea
-            ref={descriptionRef}
-            className={`todo-description${descriptionExpanded ? ' is-expanded' : ''}`}
-            value={item.description}
-            placeholder={t('task.addDescriptionPlaceholder')}
-            onChange={handleDescriptionChange}
-            onBlur={handleDescriptionBlur}
-          />
-          <div className="todo-description-actions">
-            <button
-              type="button"
-              className="icon-btn secondary"
-              title={t('task.previewMarkdown')}
-              aria-label={t('task.previewMarkdown')}
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={() => previewDialogRef.current?.showModal()}
-            >
-              <Icon name="ri-eye-line" />
-            </button>
-            {/* Copy is only offered for tasks that actually have a description
-                to copy; empty editors get the task-menu Copy (title) instead. */}
-            {hasDescription && (
+      {descriptionModalOpen && createPortal(
+        <div
+          className="task-description-modal-overlay"
+          role="presentation"
+          onClick={() => setDescriptionModalOpen(false)}
+        >
+          <div
+            className="task-description-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`task-description-title-${item.id}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="task-description-modal__header">
+              <h3 id={`task-description-title-${item.id}`}>
+                {item.title || t('task.untitled')}
+              </h3>
               <button
-                className="icon-btn secondary"
                 type="button"
-                title={descriptionCopied ? t('common.copied') : t('task.copyDescription')}
-                aria-label={descriptionCopied ? t('common.copied') : t('task.copyDescription')}
-                // Keep focus on the textarea while the copy button is clicked so
-                // the blur handler doesn't close the editor; the pointerdown
-                // preventDefault mirrors the description chip.
-                onPointerDown={(e) => e.preventDefault()}
+                className="icon-btn secondary"
+                onClick={() => setDescriptionModalOpen(false)}
+                title={t('task.closeDescription')}
+                aria-label={t('task.closeDescription')}
+              >
+                <Icon name="ri-close-line" />
+              </button>
+            </div>
+
+            {descriptionModalView === 'edit' ? (
+              <div className="task-description-modal__editor">
+                <label htmlFor={`task-title-${item.id}`}>{t('link.titleLabel')}</label>
+                <input
+                  id={`task-title-${item.id}`}
+                  type="text"
+                  value={item.title}
+                  placeholder={titlePlaceholder}
+                  onChange={handleTitleChange}
+                />
+                <label htmlFor={`task-description-${item.id}`}>{t('task.descriptionLabel')}</label>
+                <textarea
+                  id={`task-description-${item.id}`}
+                  value={item.description}
+                  placeholder={t('task.addDescriptionPlaceholder')}
+                  onChange={handleDescriptionChange}
+                />
+              </div>
+            ) : (
+              <div className="task-description-modal__preview">
+                <ReactMarkdown remarkPlugins={[remarkBreaks, remarkGfm]}>
+                  {item.description || t('task.nothingToPreview')}
+                </ReactMarkdown>
+              </div>
+            )}
+
+            <div className="task-description-modal__actions">
+              <div className="task-description-modal__view-actions">
+                <button
+                  type="button"
+                  className={`btn ${descriptionModalView === 'preview' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setDescriptionModalView('preview')}
+                >
+                  {t('task.preview')}
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${descriptionModalView === 'edit' ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setDescriptionModalView('edit')}
+                >
+                  {t('task.edit')}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn btn-secondary task-description-modal__copy"
                 onClick={handleDescriptionCopyClick}
+                disabled={!hasDescription}
               >
                 <Icon name={descriptionCopied ? 'ri-check-line' : 'ri-file-copy-line'} />
+                {descriptionCopied ? t('common.copied') : t('task.copyContent')}
               </button>
-            )}
-            <button
-              className="icon-btn secondary"
-              type="button"
-              title={descriptionExpanded ? t('task.collapseDescription') : t('task.expandDescription')}
-              aria-label={descriptionExpanded ? t('task.collapseDescription') : t('task.expandDescription')}
-              // Keep focus on the textarea while the expand button is clicked so
-              // the blur handler doesn't close the editor; the pointerdown
-              // preventDefault mirrors the description chip.
-              onPointerDown={(e) => e.preventDefault()}
-              onClick={handleDescriptionExpandClick}
-              style={{ display: descriptionScrollable ? undefined : 'none' }}
-            >
-              <Icon name={descriptionExpanded ? 'ri-collapse-vertical-line' : 'ri-expand-height-line'} />
-            </button>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {pendingPaste && createPortal(
         <Modal

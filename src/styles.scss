@@ -1293,6 +1293,146 @@ body {
     }
 }
 
+// Task description modal. The preview and edit views share one surface so the
+// task can be read, edited, and copied without expanding the task row.
+.task-description-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-color: rgba(0, 0, 0, 0.7);
+
+    @media (max-width: 600px) {
+        padding: 12px;
+    }
+}
+
+.task-description-modal {
+    display: flex;
+    width: min(680px, 100%);
+    max-height: min(720px, 90vh);
+    box-sizing: border-box;
+    flex-direction: column;
+    gap: 16px;
+    overflow: hidden;
+    padding: 18px;
+    border: 1px solid $border-color;
+    border-radius: 10px;
+    background-color: $card-bg;
+    color: $text-color;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+
+    &__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid $border-color;
+
+        h3 {
+            min-width: 0;
+            margin: 0;
+            overflow: hidden;
+            font-size: 1rem;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    &__preview,
+    &__editor {
+        flex: 1 1 auto;
+        overflow-wrap: anywhere;
+        min-height: 180px;
+        overflow-y: auto;
+    }
+
+    &__preview {
+        line-height: 1.5;
+        white-space: pre-wrap;
+
+        pre,
+        table {
+            display: block;
+            max-width: 100%;
+            overflow-x: auto;
+        }
+
+        > :first-child {
+            margin-top: 0;
+        }
+
+        > :last-child {
+            margin-bottom: 0;
+        }
+    }
+
+    &__editor {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+
+        label {
+            color: $text-muted;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        input,
+        textarea {
+            box-sizing: border-box;
+            width: 100%;
+            border: 1px solid $border-color;
+            border-radius: $border-radius;
+            background-color: $bg-color;
+            color: $text-color;
+            font: inherit;
+        }
+
+        input {
+            padding: 9px 10px;
+        }
+
+        textarea {
+            min-height: 220px;
+            padding: 10px;
+            resize: vertical;
+        }
+
+        input:focus,
+        textarea:focus {
+            border-color: $primary-color;
+            outline: 2px solid rgba($primary-color, 0.25);
+        }
+    }
+
+    &__actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-top: 10px;
+        border-top: 1px solid $border-color;
+    }
+
+    &__view-actions {
+        display: flex;
+        width: 100%;
+        gap: 8px;
+
+        .btn {
+            flex: 1;
+        }
+    }
+
+    &__copy {
+        width: 100%;
+    }
+}
+
 // Dropdowns (accessible via tab triggers)
 .dropdown {
     position: relative;
