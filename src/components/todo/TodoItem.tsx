@@ -221,6 +221,12 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     onUpdateTodo(item.id, () => ({ description: e.target.value }));
   };
 
+  const handleLinkedTaskClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!descriptionLinkUrl) return;
+    e.stopPropagation();
+    window.open(descriptionLinkUrl, '_blank', 'noopener,noreferrer');
+  };
+
   const openDescriptionModal = (
     view: 'preview' | 'edit',
     e: React.MouseEvent<HTMLButtonElement>
@@ -324,13 +330,14 @@ export const TodoItem: React.FC<TodoItemProps> = ({
         )}
 
         {hasDescription && showLinkTitle ? (
-          <div className="todo-task-content">
+          <div className="todo-task-content" onClick={handleLinkedTaskClick}>
             <div className="todo-title-link-wrap">
               <a
                 className={`todo-title-link${item.completed ? ' completed' : ''}`}
                 href={descriptionLinkUrl ?? '#'}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
                 title={t('task.openLinkTitle', { url: descriptionLinkUrl ?? '' })}
               >
                 {item.title}
@@ -369,6 +376,19 @@ export const TodoItem: React.FC<TodoItemProps> = ({
             }}
             onPaste={handleTitlePaste}
           />
+        )}
+
+        {hasDescription && descriptionLinkUrl && (
+          <button
+            className="icon-btn secondary"
+            type="button"
+            onClick={(e) => openDescriptionModal('preview', e)}
+            aria-haspopup="dialog"
+            title={t('task.openDescription')}
+            aria-label={t('task.openDescription')}
+          >
+            <Icon name="ri-eye-line" />
+          </button>
         )}
 
         <div className="todo-row__actions">
