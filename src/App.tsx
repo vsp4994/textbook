@@ -1261,7 +1261,18 @@ const AppContent = ({ document }: AppContentProps) => {
                   '--tab-menu-top': `${tabMenuPos.top}px`,
                 } as CSSProperties}
               >
-                <div className="tab-options-menu-footer">{t('app.dragToReorder')}</div>
+                {/* <div className="tab-options-menu-footer">{t('app.dragToReorder')}</div> */}
+                <button
+                  className="tab-options-add-list"
+                  onClick={() => {
+                    setTabMenuOpen(false);
+                    handleAddList();
+                  }}
+                  type="button"
+                >
+                  <Icon name="ri-add-line" />
+                  <span>{t('app.addList')}</span>
+                </button>
                 {doc.lists.length === 0 ? (
                   <div className="tab-options-empty">{t('app.noListsYet')}</div>
                 ) : (

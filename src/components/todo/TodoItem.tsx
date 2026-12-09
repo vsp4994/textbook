@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../Icon';
 import type { TodoItemProps } from '../types/todoItem.types';
 import ReactMarkdown from 'react-markdown';
+import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import { useDropdownFlip } from '../../hooks';
 import { useI18n } from '../../i18n';
@@ -571,7 +572,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
             </div>
 
             <div className="markdown-preview-content">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown remarkPlugins={[remarkBreaks, remarkGfm]}>
                 {item.description || t('task.nothingToPreview')}
               </ReactMarkdown>
             </div>

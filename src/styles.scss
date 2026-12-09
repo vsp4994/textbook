@@ -1545,6 +1545,28 @@ body {
             padding: 4px 8px 8px;
         }
 
+        .tab-options-add-list {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: calc(100% - 16px);
+            margin: 8px 8px 0 8px;
+            padding: 8px;
+            border: 1px solid $border-color;
+            border-radius: 6px;
+            background: none;
+            color: $text-color;
+            cursor: pointer;
+            font-size: 0.85rem;
+            text-align: left;
+
+            &:hover {
+                border-color: $primary-color;
+                color: $primary-color;
+                background-color: rgba($primary-color, 0.08);
+            }
+        }
+
         .tab-options-empty {
             padding: 12px 8px;
             font-size: 0.85rem;
@@ -2537,6 +2559,7 @@ body {
 .markdown-preview-content {
     padding: 24px;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
 
     pre,
     table {
