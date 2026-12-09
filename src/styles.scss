@@ -1014,11 +1014,6 @@ body {
         gap: 0;
     }
 
-    // When the task's description editor is open (in place of the chip), remove
-    // the gap so the textarea sits flush against (visually attached to) its row.
-    &.is-description-open {
-        gap: 0;
-    }
 }
 
 .search-result-highlight {
@@ -1046,8 +1041,8 @@ body {
 .todo-checkbox {
     appearance: none;
     -webkit-appearance: none;
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     margin: 0;
     border: 2px solid $border-color;
     border-radius: 50%;
@@ -1087,6 +1082,59 @@ body {
     &:focus-visible {
         outline: 3px solid $focus-color;
         outline-offset: 2px;
+    }
+}
+
+.todo-task-content {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 1px;
+    padding: 4px;
+    border: none;
+    background-color: transparent;
+    color: $text-color;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 3px solid $focus-color;
+        outline-offset: 2px;
+    }
+
+    &:hover {
+        background-color: rgba($primary-color, 0.08);
+        border-radius: 4px;
+    }
+
+    &__title {
+        width: 100%;
+        overflow-wrap: anywhere;
+        font-size: 0.8rem;
+
+        @media (max-width: 600px) {
+            font-size: 0.85rem;
+        }
+
+        &.completed {
+            text-decoration: line-through;
+            color: $text-muted;
+            opacity: 0.7;
+        }
+    }
+
+    &__description {
+        width: auto;
+        max-width: 100%;
+        overflow: hidden;
+        color: $text-muted;
+        font-size: 0.78rem;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 }
 
@@ -1172,69 +1220,6 @@ body {
     }
 }
 
-// Description editor shown below a task ("Add description" from the task menu,
-// or the eye toggle). It opens collapsed at 100px, and expands to a comfortable
-// 400px editing height via the expand button. The native drag handle is hidden
-// (resize: none) — the floating expand button takes its place on all screen
-// sizes. With no margin/gap against the task row above, it reads as part of the
-// same task.
-.todo-description-wrap {
-    position: relative;
-}
-
-.todo-description {
-    box-sizing: border-box;
-    width: 100%;
-    height: 100px;
-    min-height: 100px;
-    margin-top: 2px;
-    padding: 8px;
-    border: 1px solid $bg-color;
-    border-top: none;
-    border-radius: 0;
-    background-color: $bg-color;
-    color: $text-color;
-    font-size: 0.85rem;
-    resize: none;
-
-    &.is-expanded {
-        height: 400px;
-    }
-
-    &:focus {
-        outline: $border-color;
-        border-color: $primary-color;
-    }
-
-    @media (max-width: 600px) {
-        font-size: 0.8rem;
-        line-height: 1rem;
-        border-radius: 0 0 6px 6px;
-        padding-bottom: 40px;
-    }
-}
-
-// Floating action cluster for the description textarea (copy + expand),
-// tucked into the bottom-right corner where the native drag handle would be.
-// The drag handle is hidden (resize: none), so the expand button on the right
-// is the expand/collapse control on all screen sizes, and the copy button sits
-// beside it to the left. The `!important` keeps the card background/border
-// over the `.icon-btn` base (defined later in the file).
-.todo-description-actions {
-    position: absolute;
-    right: 16px;
-    bottom: 18px;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-
-    @media (max-width: 600px) {
-        right: 2px;
-        bottom: 8px;
-    }
-}
-
 // Task "more" (3-dot) menu that replaced the old copy/delete icon buttons.
 // It reuses the shared `.dropdown` behavior so the app-level click-outside
 // handler closes it, and keeps its own menu a bit more compact than the
@@ -1242,54 +1227,6 @@ body {
 .todo-menu {
     .todo-menu__dropdown {
         min-width: 180px;
-    }
-}
-
-// Full-width, single-line preview of a task's description, shown below the task
-// while the editor is closed (clicking it opens the editor). It is the
-// collapsed state of the description, so the chip and the editor never appear
-// together. The text stays on one line: when it overflows, an ellipsis ("...")
-// appears at the right end to hint there's more to read. The text color
-// (`$text-muted`) is lighter than the task title (`$text-color`) so the
-// description reads as secondary. It has no border — just a quiet tint — and is
-// tucked flush against the task row above.
-.todo-description-chip {
-    display: flex;
-    width: 200px;
-    align-items: center;
-    box-sizing: border-box;
-    margin-left: 26px;
-    padding: 3px 4px 3px 8px;
-    border: 0.5px solid $border-color;
-    border-radius: 6px;
-    background-color: $bg-color;
-    color: $text-muted;
-    font-size: 0.78rem;
-    font-family: inherit;
-    line-height: 1.3;
-    text-align: left;
-    cursor: pointer;
-    position: relative;
-    overflow: hidden;
-
-    &__text {
-        flex: 1 1 auto;
-        min-width: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        padding-right: 4px;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        &:hover {
-            background-color: rgba($primary-color, 0.14);
-        }
-    }
-
-    &:focus-visible {
-        outline: 3px solid $focus-color;
-        outline-offset: 2px;
     }
 }
 

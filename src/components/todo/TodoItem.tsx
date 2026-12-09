@@ -39,7 +39,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   onPasteTodoLines,
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const chipTextRef = useRef<HTMLSpanElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<number | null>(null);
   const descriptionCopyTimerRef = useRef<number | null>(null);
@@ -51,7 +50,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   // the editable input instead of swapping to the link on the first character,
   // which would drop focus mid-typing. Cleared on blur.
   const [titleEditing, setTitleEditing] = useState(false);
-  const [descriptionTruncated, setDescriptionTruncated] = useState(false);
   const [pendingPaste, setPendingPaste] = useState<{
     tasks: string[];
     singleLine: string;
@@ -94,23 +92,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
       rootRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [item.id, searchTarget]);
-
-  // Whether the single-line description chip truncates its text. The ellipsis
-  // and the fade in the chip's right corner are only relevant when the
-  // description doesn't fit — a ResizeObserver keeps the fade synced with the
-  // available width (and with the text itself), mirroring the expand detection.
-  useLayoutEffect(() => {
-    const el = chipTextRef.current;
-    if (!el) {
-      setDescriptionTruncated(false);
-      return;
-    }
-    const update = () => setDescriptionTruncated(el.scrollWidth > el.clientWidth + 1);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [item.description]);
 
   // A task counts as a real task once it has a description. The blank
   // placeholders created by "Add task" (empty title AND empty description) are
@@ -327,10 +308,10 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   };
 
   return (
-      <div
+    <div
       key={item.id}
       ref={rootRef}
-        className={`todo-item${descriptionModalOpen ? ' is-description-open' : ''}${hasDescription ? ' has-description' : ''}${searchTarget?.shouldHighlight && searchTarget.focusTodoId === item.id ? ' search-result-highlight' : ''}`}
+      className={`todo-item${hasDescription ? ' has-description' : ''}${searchTarget?.shouldHighlight && searchTarget.focusTodoId === item.id ? ' search-result-highlight' : ''}`}
     >
       <div className="todo-row">
         {showCheckboxes && (
@@ -342,18 +323,35 @@ export const TodoItem: React.FC<TodoItemProps> = ({
           />
         )}
 
-        {showLinkTitle ? (
-          <div className="todo-title-link-wrap">
-            <a
-              className={`todo-title-link${item.completed ? ' completed' : ''}`}
-              href={descriptionLinkUrl ?? '#'}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t('task.openLinkTitle', { url: descriptionLinkUrl ?? '' })}
-            >
-              {item.title}
-            </a>
+        {hasDescription && showLinkTitle ? (
+          <div className="todo-task-content">
+            <div className="todo-title-link-wrap">
+              <a
+                className={`todo-title-link${item.completed ? ' completed' : ''}`}
+                href={descriptionLinkUrl ?? '#'}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t('task.openLinkTitle', { url: descriptionLinkUrl ?? '' })}
+              >
+                {item.title}
+              </a>
+            </div>
           </div>
+        ) : hasDescription ? (
+          <button
+            type="button"
+            className="todo-task-content"
+            onClick={(e) => openDescriptionModal('preview', e)}
+            aria-haspopup="dialog"
+            title={t('task.openDescription')}
+          >
+            <span className={`todo-task-content__title${item.completed ? ' completed' : ''}`}>
+              {item.title || titlePlaceholder}
+            </span>
+            <span className="todo-task-content__description">
+              {item.description}
+            </span>
+          </button>
         ) : (
           <input
             id={`input-${item.id}`}
@@ -371,19 +369,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
             }}
             onPaste={handleTitlePaste}
           />
-        )}
-
-        {hasDescription && (
-          <button
-            className="icon-btn secondary"
-            type="button"
-            onClick={(e) => openDescriptionModal('preview', e)}
-            aria-haspopup="dialog"
-            title={t('task.openDescription')}
-            aria-label={t('task.openDescription')}
-          >
-            <Icon name="ri-eye-line" />
-          </button>
         )}
 
         <div className="todo-row__actions">
@@ -439,22 +424,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
           </div>
         </div>
       </div>
-
-      {hasDescription && !descriptionLinkUrl && (
-        <button
-          type="button"
-          className="todo-description-chip"
-          onClick={(e) => openDescriptionModal('preview', e)}
-          aria-haspopup="dialog"
-          title={t('task.openDescription')}
-          aria-label={t('task.openDescription')}
-        >
-          <span ref={chipTextRef} className="todo-description-chip__text">
-            {item.description}
-          </span>
-          {descriptionTruncated && <span className="todo-description-chip__fade" aria-hidden="true" />}
-        </button>
-      )}
 
       {descriptionModalOpen && createPortal(
         <div
