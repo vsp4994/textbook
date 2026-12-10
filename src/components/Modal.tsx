@@ -9,26 +9,11 @@ export interface ModalProps {
   cancelLabel?: string;
   onConfirm: () => void;
   type?: 'danger' | 'warning' | 'info';
-  /** Optional custom content rendered in place of the default message paragraph. */
   children?: React.ReactNode;
-  /** When true, disables the confirm button (e.g. an empty required input). */
   confirmDisabled?: boolean;
   actions?: React.ReactNode;
 }
 
-/**
- * Reusable Modal component for confirmations and alerts
- * 
- * Usage:
- * <Modal
- *   isOpen={true}
- *   onClose={() => setIsOpen(false)}
- *   title="Delete Task"
- *   message="Is it okay to delete this item?"
- *   onConfirm={() => handleDelete()}
- *   type="danger"
- * />
- */
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
   onClose,

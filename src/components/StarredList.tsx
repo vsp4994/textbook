@@ -5,14 +5,8 @@ import { useI18n } from '../i18n';
 import type { StarredItemEntry } from '../utils/categoryUtils';
 
 export interface StarredListProps {
-  /** Starred todos across all lists (see collectStarredItems). Always unchecked. */
   entries: StarredItemEntry[];
-  /** Called when the user clicks a group header to jump to that source list. */
   onOpenList: (listId: string) => void;
-  /**
-   * Render prop reused from App so starred todos render exactly like their home
-   * category (checkboxes, sorting, focus handling, edit actions, ...).
-   */
   renderTodoItem: (
     item: StarredItemEntry['item'],
     showCheckboxes: boolean,
@@ -21,9 +15,7 @@ export interface StarredListProps {
   ) => ReactNode;
 }
 
-/** One owning-category "context" inside a list — rendered as a bordered box. */
 interface StarredContextBox {
-  /** Unique breadcrumb string within the list (e.g. "Topic / Subtopic"). */
   key: string;
   path: string[];
   items: StarredItemEntry[];
@@ -35,17 +27,8 @@ interface StarredGroup {
   boxes: StarredContextBox[];
 }
 
-/**
- * Always-visible "Starred" view: every logged-in starred todo across all lists,
- * grouped first by its source list and then by the owning category's context.
- * Each category context becomes a bordered box whose top-left heading is the
- * category breadcrumb (.starred-item-context), with that category's tasks laid
- * out inside. Unstarring or checking a task removes it immediately because
- * collectStarredItems only keeps currently-starred, unchecked todos.
- */
 export const StarredList = ({ entries, onOpenList, renderTodoItem }: StarredListProps) => {
   const { t } = useI18n();
-  // Group by source list (document order), then by category context within it.
   const groups: StarredGroup[] = [];
   const groupIndex = new Map<string, number>();
   for (const entry of entries) {
@@ -100,8 +83,6 @@ export const StarredList = ({ entries, onOpenList, renderTodoItem }: StarredList
                     <div className="starred-context-items">
                       {box.items.map((entry) => (
                         <div key={entry.item.id} className="starred-item">
-                          {/* sortCheckedToBottom is always off here: only unchecked
-                              todos are shown, and checking one removes it instantly. */}
                           {renderTodoItem(entry.item, entry.showCheckboxes, entry.categoryId, false)}
                         </div>
                       ))}

@@ -12,10 +12,6 @@ export interface SearchResultItemProps {
   onSelect: (result: SearchResult) => void;
 }
 
-/**
- * Atom — a single search hit rendered as a big, tappable button with its kind
- * icon, matched title, and a location breadcrumb underneath.
- */
 export const SearchResultItem = ({ result, onSelect }: SearchResultItemProps) => {
   return (
     <button

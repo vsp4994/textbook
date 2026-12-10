@@ -2,11 +2,6 @@ import { Icon } from '../components';
 import { useI18n } from './I18nContext';
 import { LANGUAGE_META, LANGUAGES } from './types';
 
-/**
- * Compact language toggle for the header bar. Clicking cycles to the next
- * supported language (the design supports several languages, not just two);
- * the button shows the current language's short code next to a globe icon.
- */
 export const LanguageSwitcher = () => {
   const { language, setLanguage, t } = useI18n();
 

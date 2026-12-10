@@ -3,9 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 export interface ReorderListProps<T> {
   items: T[];
   getItemId: (item: T) => string;
-  /** Renders the content of a single row. `isDragging` is true while the row is being dragged. */
   renderItem: (item: T, isDragging: boolean) => React.ReactNode;
-  /** Called with the newly ordered items whenever the user drops a row. */
   onReorder: (items: T[]) => void;
   className?: string;
   itemClassName?: string;
@@ -20,32 +18,6 @@ interface PendingDrag {
 
 const DRAG_THRESHOLD = 6;
 
-/**
- * Reusable drag-to-reorder list.
- *
- * Supports both mouse and touch ("press and hold") dragging. While the user
- * holds and moves an item, a floating clone follows the pointer and a primary
- * colored drop indicator is shown above/below the hovered row once the pointer
- * crosses 50% of that row's height, signalling where the item will be dropped.
- *
- * Dragging only starts when the pointer goes down on the drag handle — the
- * element rendered inside a row that carries the `reorder-handle` class. The
- * rest of the row keeps its normal tap/scroll behaviour, so the list can be
- * placed inside a scroll view.
- *
- * Usage:
- * <ReorderList
- *   items={items}
- *   getItemId={(item) => item.id}
- *   renderItem={(item) => (
- *     <>
- *       <Icon name="ri-draggable" className="reorder-handle" />
- *       <span>{item.title}</span>
- *     </>
- *   )}
- *   onReorder={(nextItems) => setItems(nextItems)}
- * />
- */
 export function ReorderList<T>({
   items,
   getItemId,
@@ -72,8 +44,6 @@ export function ReorderList<T>({
   const getItemIdRef = useRef(getItemId);
   const onReorderRef = useRef(onReorder);
 
-  // Keep refs in sync with the latest props after each render so the global
-  // pointer handlers always read current values without re-registering.
   useEffect(() => {
     itemsRef.current = items;
     getItemIdRef.current = getItemId;
@@ -84,8 +54,6 @@ export function ReorderList<T>({
     const listEl = listRef.current;
     if (!listEl) return 0;
 
-    // Only the non-dragged rows are considered for the insertion point, since
-    // the dragged row is removed from its slot while dragging.
     const children = Array.from(listEl.children).filter((child) => {
       const el = child as HTMLElement;
       return el.dataset.reorderId !== excludedId;

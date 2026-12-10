@@ -7,12 +7,6 @@ import {
 import { clampCategoryTitle, clampListTitle } from './utils/categoryUtils';
 import { generateUUID } from './utils/uuid';
 
-/**
- * Keep this file in src/importTextbookJson.ts.
- * It accepts a curated JSON import, not an entire AppDocument backup.
- * All imported IDs and the new list name are generated at import time.
- */
-
 const IMPORT_FORMAT = 'textbook-import-v1';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -23,7 +17,6 @@ const pad2 = (value: number): string => String(value).padStart(2, '0');
 const createImportName = (now: Date): string =>
   `IMP_${pad2(now.getDate())}${pad2(now.getMonth() + 1)}_${pad2(now.getHours())}${pad2(now.getMinutes())}`;
 
-/** The title is clickable in TextBook when its description is one URL. */
 const normalizeUrl = (raw: unknown): string => {
   if (typeof raw !== 'string' || !raw.trim()) {
     throw new Error('Every imported task must have a URL.');
@@ -66,10 +59,6 @@ export interface ImportedListResult {
   skippedDuplicates: number;
 }
 
-/**
- * Validates everything before returning a list. The caller performs a single
- * updateDocument() only after a successful parse, so failures are non-destructive.
- */
 export const createImportedList = (
   rawPayload: unknown,
   importedAt = new Date()
@@ -126,8 +115,6 @@ export const createImportedList = (
       if (category) subcategories.push(category);
     }
 
-    // Do not create empty categories; every category should contain a post,
-    // directly or through one of its nested subcategories.
     if (items.length === 0 && subcategories.length === 0) return null;
 
     return {

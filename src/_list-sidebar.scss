@@ -1,0 +1,194 @@
+@mixin styles($background, $surface, $text, $muted, $border, $accent, $focus) {
+    $sidebar-width: clamp(200px, 22vw, 260px);
+    $spacing: 12px;
+    $radius: 8px;
+
+    .list-sidebar {
+        display: none;
+    }
+
+    .app-version {
+        color: $muted;
+        font-size: 0.7rem;
+        white-space: nowrap;
+    }
+
+    @media (min-width: 601px) {
+        .app-container:has(.list-sidebar) {
+            display: grid;
+            grid-template-columns: $sidebar-width minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 0;
+        }
+
+        .app-container > .app-header {
+            grid-column: 1 / -1;
+        }
+
+        .app-container > .app-body {
+            grid-column: 2;
+            grid-row: 2 / 4;
+            min-width: 0;
+            overflow: auto;
+            // padding: $spacing;
+        }
+
+        .list-sidebar {
+            display: flex;
+            flex-direction: column;
+            grid-column: 1;
+            grid-row: 2;
+            min-height: 0;
+            background: $surface;
+            border-right: 1px solid $border;
+        }
+
+        .list-sidebar__heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: $spacing;
+            padding: ($spacing * 2) $spacing $spacing;
+            color: $muted;
+
+            h2 {
+                font-size: 0.75rem;
+                font-weight: 600;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+        }
+
+        .list-sidebar__navigation {
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 4px $spacing $spacing;
+            scrollbar-width: thin;
+        }
+
+        .list-sidebar__item {
+            display: flex;
+            align-items: center;
+            gap: $spacing;
+            width: 100%;
+            min-height: 44px;
+            margin-bottom: 4px;
+            padding: 10px;
+            border: 1px solid transparent;
+            border-radius: $radius;
+            background: transparent;
+            color: $text;
+            font: inherit;
+            text-align: left;
+            cursor: pointer;
+
+            &:hover {
+                background: rgba($muted, 0.1);
+            }
+
+            &:active {
+                background: rgba($accent, 0.2);
+            }
+
+            &:focus-visible {
+                outline: 2px solid $focus;
+                outline-offset: 1px;
+            }
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+
+            &[aria-current='page'] {
+                border-color: rgba($accent, 0.45);
+                background: rgba($accent, 0.12);
+                color: $accent;
+                font-weight: 600;
+            }
+        }
+
+        .list-sidebar__starred {
+            margin-bottom: $spacing;
+        }
+
+        .list-sidebar__title {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .list-sidebar__symbol {
+            flex-shrink: 0;
+            min-width: 20px;
+            color: $muted;
+            font-size: 0.75rem;
+            text-align: center;
+        }
+
+        .list-sidebar__symbol {
+            color: $accent;
+            font-size: 1.25rem;
+        }
+
+        .list-sidebar__count {
+            padding: 2px 6px;
+            border-radius: $radius;
+            background: $background;
+            color: $muted;
+            font-size: 0.75rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .list-sidebar__empty {
+            padding: $spacing;
+            color: $muted;
+        }
+
+        .app-container > .tab-navigation {
+            grid-column: 1;
+            grid-row: 3;
+            height: auto;
+            padding: $spacing;
+            border-top: 1px solid $border;
+            border-right: 1px solid $border;
+            overflow: visible;
+
+            .starred-tab,
+            .mobile-list-tab {
+                display: none;
+            }
+
+            .tab-list {
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .add-tab {
+                white-space: normal;
+                border-radius: $radius;
+
+                &:hover {
+                    background: rgba($accent, 0.1);
+                }
+
+                &:focus-visible {
+                    outline: 2px solid $focus;
+                    outline-offset: -2px;
+                }
+            }
+
+            .tab-options-button:focus-visible {
+                outline: 2px solid $focus;
+                outline-offset: -2px;
+            }
+
+            .tab-options {
+                box-shadow: none;
+            }
+        }
+    }
+}

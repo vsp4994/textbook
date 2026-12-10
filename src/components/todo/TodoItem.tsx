@@ -9,11 +9,6 @@ import { useI18n } from '../../i18n';
 import { createPortal } from 'react-dom';
 import { Modal } from '../Modal';
 
-// Returns the URL when the description is EXACTLY one link — a bare URL
-// (https://...), a markdown autolink (<https://...>), or an inline markdown
-// link ([label](https://...)). Anything else (other text, extra links, or an
-// empty description) returns null so the task keeps its normal editable
-// title. Only http(s) is recognised, which is what copy-URL produces.
 const getLinkOnlyUrl = (description: string): string | null => {
   const trimmed = description.trim();
   const autolink = /^<((?:https?):\/\/[^\s<>]+)>$/.exec(trimmed);
@@ -56,8 +51,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   } | null>(null);
   const { t } = useI18n();
 
-  // Opens the task 3-dot menu upward (instead of downward) when it would
-  // otherwise spill past the bottom of the viewport — see useDropdownFlip.
   const { ref: dropdownRef, flip: dropdownFlip } = useDropdownFlip(
     openDropdownId === item.id
   );
@@ -167,8 +160,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   const handlePasteCancel = () => {
     setPendingPaste(null);
 
-    // Only the blank placeholder (no description) is removed on cancel — a task
-    // with a description must not be lost just because its title is blank.
     if (!item.title.trim() && !hasDescription) {
       onDeleteTodo(item.id);
     }
@@ -178,9 +169,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       if (!item.title.trim()) {
-        // Pressing Enter on a blank title only removes the fresh empty
-        // placeholder; a task with a description is kept (no destructive
-        // delete, and no new task is inserted after an empty title).
         if (!hasDescription) {
           onDeleteTodo(item.id);
         }
@@ -193,27 +181,16 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   const handleTitleBlur = () => {
     if (pendingPaste) return;
 
-    // Auto-remove only the blank placeholder that has no content. If the task
-    // has a description, a cleared title simply stays blank when the user
-    // clicks elsewhere — the task (and its description) must survive the edit.
     if (!item.title.trim() && !hasDescription) {
       onDeleteTodo(item.id);
     }
   };
 
-  // When the whole description is a single link, the title becomes a pure
-  // primary-colored link (see .todo-title-link) that opens the URL in a new
-  // tab. It stays an editable input while the description editor is open (the
-  // rename path via the "Show description" button), while the title is empty,
-  // and while it is actively being typed (titleEditing).
   const descriptionLinkUrl = getLinkOnlyUrl(item.description);
   const showLinkTitle = Boolean(
     descriptionLinkUrl && !descriptionModalOpen && !titleEditing && item.title.trim()
   );
 
-  // When a task's title is cleared (it still carries a description), the input
-  // shows "Untitled" instead of the fresh-task hint, so it's clear the task
-  // still exists under an empty name rather than reading as a blank row.
   const titlePlaceholder =
     hasDescription && !item.title.trim() ? t('task.untitled') : t('task.namePlaceholder');
 
@@ -253,9 +230,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     onUpdateTodo(item.id, (t) => ({ starred: !t.starred }));
   };
 
-  // Shared clipboard write used by the task-menu Copy (title) and the
-  // textarea Copy (description) buttons. Falls back to execCommand for
-  // non-secure contexts (e.g. plain http).
   const copyTextToClipboard = async (text: string): Promise<void> => {
     try {
       await navigator.clipboard.writeText(text);
@@ -309,7 +283,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   const handleDeleteClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
     setOpenDropdownId(null);
-    // Delete immediately without a confirmation modal.
     onDeleteTodo(item.id);
   };
 
@@ -420,9 +393,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
               <Icon name="ri-more-2-fill" />
             </button>
             <div className="dropdown-menu todo-menu__dropdown">
-              {/* Copy (title, from the menu) is only offered for tasks without
-                  a description — those with one get a Copy button inside the
-                  description textarea instead, so it isn't duplicated here. */}
               {!hasDescription && (
                 <button type="button" onClick={handleCopyClick} disabled={!getCopyText()}>
                   {copied ? t('common.copied') : t('common.copy')}

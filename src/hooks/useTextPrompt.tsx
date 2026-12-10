@@ -13,25 +13,11 @@ export interface UseTextPromptOptions {
 }
 
 export interface UseTextPromptReturn {
-  /** Disables the Modal's primary (Save) button while no trimmed text exists. */
   canConfirm: boolean;
-  /** Handler for the Modal's primary (Save) button. */
   onPrimary: () => void;
-  /** Renders the themed text field + counter + helper hint as the Modal's children. */
   renderField: () => ReactNode;
 }
 
-/**
- * Stateful helpers for a text-input prompt hosted inside the existing <Modal>.
- *
- * Each open resets to `initialValue` (so a rename pre-fills its current title
- * and a previously-typed value never leaks into the next invocation), the input
- * receives focus + select-on-open, Enter submits, and every edit is capped by
- * the input's native `maxLength`. The visible counter and "Maximum N
- * characters." helper make the limit obvious up front — something the native
- * prompt() cannot do. Usage: call this hook, then render the returned pieces
- * onto a <Modal> (isOpen/onClose/title stay on the caller).
- */
 export function useTextPrompt({
   isOpen,
   initialValue = '',
@@ -57,8 +43,6 @@ export function useTextPrompt({
     setPrevOpen(false);
   }
 
-  // Focus + select on open so the user can start typing right away (or
-  // overwrite the rename pre-fill with a single keystroke).
   useEffect(() => {
     if (isOpen) {
       inputRef.current?.focus();
@@ -73,8 +57,6 @@ export function useTextPrompt({
     if (canConfirm) onConfirm(trimmed);
   };
 
-  // Enter on the input is a shortcut for clicking Save. The Modal's own Save
-  // button calls onClose, so mirror that here too.
   const handleEnterKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();

@@ -20,10 +20,6 @@ import {
 // This file intentionally exports both a component (I18nProvider) and a hook
 // (useI18n); they belong together. Matches DriveSyncContext's pattern.
 
-/**
- * Language preference: persisted in localStorage and defaulting from the
- * browser's `navigator.language` (any `fr*` prefix selects French).
- */
 const STORAGE_KEY = 'textbook.language';
 
 const getInitialLanguage = (): Language => {
@@ -56,9 +52,7 @@ const interpolate = (template: string, params?: TranslateParams): string =>
 interface I18nContextValue {
   language: Language;
   setLanguage: (language: Language) => void;
-  /** Translate a key, replacing `{{param}}` placeholders with `params`. */
   t: TFunction;
-  /** BCP-47 locale tag for the active language (used by date/time formatting). */
   locale: string;
 }
 

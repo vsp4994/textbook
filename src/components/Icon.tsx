@@ -9,16 +9,6 @@ export interface IconProps {
   onClick?: (e: React.MouseEvent<HTMLSpanElement>) => void;
 }
 
-/**
- * Reusable Remix Icon component
- * 
- * Usage:
- * <Icon name="ri-checkbox-line" />
- * <Icon name="ri-arrow-right-s-line" size={20} />
- * <Icon name="ri-delete-bin-line" className="custom-class" />
- * 
- * Find icons: https://remixicon.com/
- */
 export const Icon: React.FC<IconProps> = ({
   name,
   size,

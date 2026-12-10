@@ -4,6 +4,11 @@
 
 🌐 **Live App:** https://vsp4994.github.io/textbook/
 
+## Development and releases
+
+See [App versions and production releases](docs/releases.md) for GitHub setup,
+version bumps, and the required tag-before-deployment workflow.
+
 ## 🇬🇧 English
 
 ### What is TextBook?

@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { KEYBOARD_SHORTCUTS } from './keyboardShortcuts';
 import type { KeyboardShortcutCombo } from './types';
 
-/** Map of shortcut action name -> callback, e.g. { 'navigation.nextList': () => ... }. */
 export type ShortcutHandlers = Record<string, () => void>;
 
 const isEditableElement = (element: Element | null): boolean =>
@@ -20,32 +19,17 @@ const matchesCombo = (event: KeyboardEvent, combo: KeyboardShortcutCombo): boole
   Boolean(combo.shiftKey) === event.shiftKey;
 
 export interface UseKeyboardShortcutsOptions {
-  /** Handlers keyed by the action names declared in the shortcut registry. */
   handlers: ShortcutHandlers;
-  /** When `false` the global listener is not attached (e.g. not on this view). */
   enabled?: boolean;
-  /**
-   * Skip the shortcut while focus is in an editable field so typing and native
-   * text-editing shortcuts are never hijacked. Defaults to `true`.
-   */
   ignoreEditableTargets?: boolean;
 }
 
-/**
- * Registers the app-wide keyboard shortcuts (see KEYBOARD_SHORTCUTS) on the
- * window while `enabled`. Handlers are kept in a ref after every render so the
- * listener itself never needs to re-attach; only the `enabled` flag (and the
- * editable-target policy) controls when it is (re-)created.
- */
 export const useKeyboardShortcuts = ({
   handlers,
   enabled = true,
   ignoreEditableTargets = true,
 }: UseKeyboardShortcutsOptions) => {
   const handlersRef = useRef(handlers);
-  // Keep the latest handlers in the ref, refreshed after every render (same
-  // pattern as useHorizontalSwipe), so the attached listener always calls fresh
-  // values and never needs to re-attach when only the handlers change.
   useEffect(() => {
     handlersRef.current = handlers;
   });

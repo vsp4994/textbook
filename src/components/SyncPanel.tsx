@@ -1,8 +1,5 @@
 import { useState } from 'react';
-import {
-  Icon
-  // , JsonView 
-} from '../components';
+import { Icon } from '../components';
 import { GlobalSearch, type SearchResult } from '../search';
 import { useDriveSync } from '../sync/DriveSyncContext';
 import { LanguageSwitcher, localizeErrorMessage, useI18n, type TranslationKey } from '../i18n';
@@ -11,7 +8,6 @@ import type { AppDocument, SyncStatus } from '../types';
 interface SyncPanelProps {
   document: AppDocument | null;
   isDbAvailable: boolean;
-  /** Called when the user picks a search result; App reveals + navigates to it. */
   onSearchNavigate: (result: SearchResult) => void;
 }
 
@@ -54,9 +50,6 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
   const canRetrySync =
     isConnected && (status === 'offline' || status === 'error');
 
-  // const canShowAutoSync =
-  //   isConnected && (status === 'synced' || status === 'syncing');
-
   const handleConnect = () => {
     void connect();
   };
@@ -77,8 +70,10 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
   return (
     <div className="sync-panel">
       <div className="sync-status" aria-live="polite">
+        <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
+          v{__APP_VERSION__}
+        </span>
         <span className={`status-badge ${STATUS_CLASS_NAMES[status]}`}>{t(STATUS_LABEL_KEYS[status])}</span>
-
 
         {document?.syncMetadata.lastSyncedAt && (
           <span className="timestamp">
@@ -135,12 +130,6 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
           </span>
         )}
 
-        {/* {canShowAutoSync && (
-          <span className="auto-sync-indicator">
-            <Icon name="ri-checkbox-circle-fill" /> Auto-sync enabled
-          </span>
-        )} */}
-
         {isConnected && (
           <button
             className="btn btn-outline"
@@ -166,15 +155,6 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
           <Icon name="ri-alert-line" /> {t('sync.indexedDbUnavailable')}
         </div>
       )}
-      {/* {currentUser?.emailAddress === 'vsp4994@gmail.com' && document && (
-        <div className="debug-json-panel">
-          <div className="debug-json-header">
-            <Icon name="ri-code-box-line" /> Debug JSON
-            <span className="debug-json-user">{currentUser.emailAddress}</span>
-          </div>
-          <JsonView data={document} />
-        </div>
-      )} */}
     </div>
   );
 };

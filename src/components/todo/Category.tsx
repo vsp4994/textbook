@@ -13,12 +13,10 @@ interface CategoryProps {
   onAddSubcategory: (category: CategoryType) => void;
   onDeleteCategory: (categoryId: string, title: string) => void;
   onDeleteAllChecked: (categoryId: string, title: string) => void;
-  /** Opens the "Move to ..." destination picker for this category. */
   onMoveCategory: (categoryId: string) => void;
   openDropdownId: string | null;
   setOpenDropdownId: (id: string | null) => void;
   setFocusInputId: (id: string | null) => void;
-  /** UI-only reveal target from search navigation (see App.handleSearchNavigate). */
   searchTarget?: SearchNavigationTarget | null;
   renderTodoItem: (
     item: TodoItemType,
@@ -47,8 +45,6 @@ export const Category: React.FC<CategoryProps> = ({
   const counts = countCategoryItems(category);
   const hasStarred = hasAnyStarredItems(category);
 
-  // Opens the 3-dot settings menu upward (instead of downward) when it would
-  // otherwise spill past the bottom of the viewport — see useDropdownFlip.
   const { ref: dropdownRef, flip: dropdownFlip } = useDropdownFlip(
     openDropdownId === category.id
   );
@@ -67,11 +63,8 @@ export const Category: React.FC<CategoryProps> = ({
   const forceOpenOnWeb = isWebView && category.depth === 1;
   const effectiveCollapsed = forceOpenOnWeb ? false : uiCollapsed;
 
-  // Rename prompt state (replaces native prompt(), which cannot cap length).
   const [isRenameOpen, setIsRenameOpen] = useState(false);
 
-  // Rename dialog. Reuses the existing <Modal> with a themed text field as its
-  // children; the hook pre-fills the current title and resets on each open.
   const renamePrompt = useTextPrompt({
     isOpen: isRenameOpen,
     initialValue: category.title,
@@ -129,8 +122,6 @@ export const Category: React.FC<CategoryProps> = ({
         starred: false,
       }, ...c.items],
     }));
-    // Open the category for the session so the freshly added task is visible,
-    // without persisting the fold state.
     setUiCollapsed(false);
     setOpenDropdownId(null);
     setFocusInputId(newTodoId);
@@ -226,9 +217,6 @@ export const Category: React.FC<CategoryProps> = ({
       <div className="category-header">
         <div className="category-meta">
           <button className="category-header-title-button" onClick={handleCategoryTitleClick} type='button'>
-            {/* Main (depth-1) categories are always open in the web view
-                (forceOpenOnWeb), so there is nothing to fold — hide the chevron
-                there. Deeper categories still fold in the web view and keep it. */}
             {!forceOpenOnWeb && (
               <Icon
                 name={effectiveCollapsed ? "ri-arrow-right-s-line" : "ri-arrow-down-s-line"}
@@ -303,15 +291,7 @@ export const Category: React.FC<CategoryProps> = ({
         </div>
       </div>
 
-      {/* The body stays mounted and animates its height (grid-template-rows
-          0fr <-> 1fr) so folding reads as a smooth open/close on every depth,
-          instead of the content popping in/out. `inert` keeps the folded
-          content out of the tab order and clicks while collapsed. */}
       <div className={`category-body${effectiveCollapsed ? ' is-collapsed' : ''}`}>
-        {/* Dedicated collapse wrapper with NO padding of its own. The outer
-            .category-body collapses the track via 0fr; this wrapper collapses
-            its own track via 0fr + overflow: hidden so the folded height is
-            truly 0 even though .category-body__inner keeps its 8px padding. */}
         <div className="category-body__collapse" inert={effectiveCollapsed}>
           <div className="category-body__inner">
             {sortedItems.map(handleTodoItemRender)}

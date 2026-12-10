@@ -17,11 +17,6 @@ export const clampCategoryTitle = (raw: string): string => {
 
 export const MAX_LIST_TITLE_LENGTH = 20;
 
-/**
- * Trims and clamps a raw list-title input (from the user) to the allowed
- * maximum length, using the same Unicode-safe treatment as clampCategoryTitle.
- * List names appear in the narrow tab bar, so the cap keeps them tidy.
- */
 export const clampListTitle = (raw: string): string => {
   const trimmed = raw.trim();
   const chars = Array.from(trimmed);
@@ -115,28 +110,22 @@ export const deleteCheckedTodoItems = (categories: Category[], categoryId: strin
 
 export const sortTodoItems = (items: TodoItemType[], sortCheckedToBottom: boolean): TodoItemType[] => {
   return [...items].sort((a, b) => {
-    // When "show checked at bottom" is enabled, checked items sink to the
-    // bottom regardless of whether they are starred.
     if (sortCheckedToBottom && a.completed !== b.completed) {
       return a.completed ? 1 : -1;
     }
 
-    // Starred items float to the beginning of each group.
     const aStarred = Boolean(a.starred);
     const bStarred = Boolean(b.starred);
     if (aStarred !== bStarred) {
       return aStarred ? -1 : 1;
     }
 
-    // Keep original (stable) order within equal groups.
     return 0;
   });
 };
 
 export const hasStarredTodoItems = (items: TodoItemType[]): boolean => {
   return items.some((item) => {
-    // Only un-checked starred items count (so a fully-checked starred item
-    // no longer marks its category as starred).
     return item.starred && !item.completed;
   });
 };
@@ -194,26 +183,14 @@ export const migrateCategories = (categories: Category[]): Category[] => {
 
 export interface StarredItemEntry {
   item: TodoItemType;
-  /** Id of the source list the starred todo lives in. */
   listId: string;
-  /** Title of the source list, shown as the grouping header in the Starred view. */
   listTitle: string;
-  /** Id of the (possibly nested) category that owns the starred todo. */
   categoryId: string;
-  /** Human-readable breadcrumb (top category → … → owning category). */
   categoryPath: string[];
-  /** Category display options, so the Starred view renders todos like their home category. */
   showCheckboxes: boolean;
   sortCheckedToBottom: boolean;
 }
 
-/**
- * Collects every un-checked starred todo across all lists, preserving list
- * order and the on-screen item order within each category. Completed todos are
- * excluded so the Starred view only ever shows actionable (unchecked) tasks.
- * Used by the always-visible Starred view to render a "favorites" list grouped
- * by its source list.
- */
 export const collectStarredItems = (lists: TodoList[]): StarredItemEntry[] => {
   const entries: StarredItemEntry[] = [];
 
@@ -222,8 +199,6 @@ export const collectStarredItems = (lists: TodoList[]): StarredItemEntry[] => {
       for (const category of categories) {
         const path = [...categoryPath, category.title];
         for (const item of category.items) {
-          // Only unchecked starred todos appear in the Starred view — checking
-          // one removes it from the list immediately (and shows the toast).
           if (item.starred && !item.completed) {
             entries.push({
               item,
@@ -246,11 +221,6 @@ export const collectStarredItems = (lists: TodoList[]): StarredItemEntry[] => {
   return entries;
 };
 
-/**
- * Total number of todo items across every list, category, and subcategory of a
- * document. Used by the developer diagnostics footer in the list-options menu
- * (document size, JSON line count, and task count).
- */
 export const countTodoItems = (lists: TodoList[]): number => {
   let count = 0;
   const walk = (categories: Category[]): void => {

@@ -6,11 +6,6 @@ export interface SearchToggleButtonProps {
   onToggle: () => void;
 }
 
-/**
- * Atom — the header button that opens (or closes) the search bar. Its icon
- * swaps to a close icon while the search overlay is open, and a text label
- * reinforces the action ("Search" / "Close search").
- */
 export const SearchToggleButton = ({ isOpen, onToggle }: SearchToggleButtonProps) => {
   const { t } = useI18n();
   return (

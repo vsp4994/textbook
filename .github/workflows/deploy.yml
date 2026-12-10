@@ -2,9 +2,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: ['main']
-
-  workflow_dispatch:
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -16,12 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Build the app and upload the `github-pages` artifact. Building and
-  # deploying in SEPARATE jobs matters: actions/upload-pages-artifact@v3 uses
-  # actions/upload-artifact@v4, which finalizes artifacts in the job's post-step.
-  # If the upload and deploy run in the SAME job, actions/deploy-pages can query
-  # for the artifact before it is visible and fails with "No artifacts named
-  # 'github-pages' were found". Two jobs guarantee the artifact is finalized first.
+  # Separate jobs ensure the Pages artifact is finalized before deployment.
   build:
     runs-on: ubuntu-latest
 
@@ -37,6 +30,12 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Verify release tag
+        run: node scripts/verify-release.mjs
+
+      - name: Lint
+        run: npm run lint
 
       - name: Build
         run: npm run build

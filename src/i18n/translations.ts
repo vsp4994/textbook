@@ -1,21 +1,8 @@
 import type { Language, TranslateParams } from './types';
 
-/**
- * The single source of truth for every user-visible string in the app.
- *
- * `en` is the master dictionary and defines the shape of `TranslationKey`.
- * Every other language must provide exactly the same keys (the `Dictionary`
- * type enforces this at compile time), so adding a language is purely additive:
- * drop a new `LANGUAGES` entry in types.ts and add one block here.
- *
- * Interpolation: `t('key', { name: value })` replaces `{{name}}` occurrences.
- * NOTE: English values for known deep-layer error messages (moves/import) must
- * match, character for character, what the throwing modules emit — the
- * `localizeErrorMessage` helper reverse-maps them for translation.
- */
+// English error strings must exactly match thrown messages: localizeErrorMessage reverse-maps them.
 
 const en = {
-  // --- Common / generic ---
   'common.confirm': 'Confirm',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -25,12 +12,13 @@ const en = {
   'common.copied': 'Copied!',
   'common.loading': 'Loading...',
 
-  // --- App chrome / hero empty state ---
   'app.empty.title': 'Every story starts with a blank page.',
   'app.empty.subtitle': 'Create your first list and give your notes, plans, and ideas a home.',
   'app.emptyCategoryHint': 'Click "Category" to get started.',
   'app.addCategory': 'Add New Category',
   'app.starred': 'Starred',
+  'app.yourLists': 'Your lists',
+  'app.version': 'App version {{version}}',
   'app.starredTab': 'Starred ({{count}})',
   'app.addList': 'List',
   'app.importJson': 'Import JSON',
@@ -45,7 +33,6 @@ const en = {
   'app.starredEmpty.title': 'Nothing starred yet',
   'app.starredEmpty.subtitle': 'Tap the star on any task to keep it here for quick access.',
   'app.diagnostics': '{{sizeKb}} KB · {{lines}} lines · {{tasks}} tasks',
-  // --- Confirmation modals (delete list / category / checked) ---
   'modal.deleteList.title': 'Delete List -  {{title}}',
   'modal.deleteList.message':
     'Are you absolutely sure you want to delete the list "{{title}}" and all its contents?',
@@ -64,13 +51,11 @@ const en = {
   'modal.renameList': 'Rename List',
   'modal.moveTo': 'Move "{{title}}" to ...',
 
-  // --- Text prompt (category / list naming) ---
   'prompt.categoryTitle': 'Category title',
   'prompt.subcategoryTitle': 'Subcategory title',
   'prompt.listTitle': 'List title',
   'prompt.maxCharacters': 'Maximum {{count}} characters.',
 
-  // --- Todo item ---
   'task.namePlaceholder': 'Task name...',
   'task.untitled': 'Untitled',
   'task.star': 'Star',
@@ -104,7 +89,6 @@ const en = {
   'task.addTasks': 'Add {{count}} tasks',
   'task.pasteAsOneLine': 'Paste as one line',
 
-  // --- Category dropdown ---
   'category.rename': 'Rename',
   'category.keepOpen': 'Keep open',
   'category.showCheckedAtBottom': 'Show checked at bottom',
@@ -120,8 +104,7 @@ const en = {
   'category.nestingLimit':
     'Nesting limit reached! Maximum nesting level is {{level}}.',
 
-  // --- Sync header ---
-  'sync.localOnly': 'Local only - Connect to sync data',
+  'sync.localOnly': 'Local only',
   'sync.connecting': 'Connecting',
   'sync.syncing': 'Syncing',
   'sync.synced': 'Synced',
@@ -134,7 +117,6 @@ const en = {
   'sync.indexedDbUnavailable':
     'IndexedDB is unavailable. Changes only survive while this page stays open.',
 
-  // --- Sync error codes (driven by DriveSyncContext) ---
   'sync.error.unreachable':
     'Google Drive could not be reached. Your changes are saved locally.',
   'sync.error.failed': 'Google Drive sync failed.',
@@ -146,13 +128,11 @@ const en = {
   'sync.error.reconnectRequired':
     'Reconnect Google Drive and complete the final sync before signing out.',
   'sync.error.unexpected': 'An unexpected error occurred.',
-  // --- Toast labels ---
   'toast.success': 'Success',
   'toast.error': 'Error',
   'toast.info': 'Info',
   'toast.dismiss': 'Dismiss notification',
 
-  // --- Search ---
   'search.placeholder': 'Search tasks, categories, lists...',
   'search.clear': 'Clear search',
   'search.close': 'Close search',
@@ -160,7 +140,6 @@ const en = {
   'search.noResults': 'No results for "{{query}}"',
   'search.ariaLabel': 'Search the document',
 
-  // --- Move modal ---
   'move.current': '(current)',
   'move.noDestinations': 'No other destinations available in this document.',
   'move.makeMainCategory': 'Make it a top-level (Main) Category',
@@ -170,7 +149,6 @@ const en = {
   'move.dest.fallbackList': 'list',
   'move.dest.fallbackCategory': 'this category',
 
-  // --- Import (App flow + importTextbookJson deep errors) ---
   'import.docNotReady': 'Document is not ready.',
   'import.docChanged': 'Your active document changed during import. Please try again.',
   'import.couldNotImport': 'Could not import JSON.',
@@ -189,7 +167,6 @@ const en = {
   'import.error.invalidTaskIn': 'Invalid task title in "{{title}}".',
   'import.error.noTasks': 'No tasks found in this import JSON.',
 
-  // --- Liens partagés ---
   'link.saveTitle': 'Save Link',
   'link.urlLabel': 'URL',
   'link.titleLabel': 'Task title',
@@ -202,7 +179,6 @@ const en = {
   'link.saveSuccess': 'Link saved in {{list}} / {{path}}.',
   'link.saveFailed': 'The link could not be saved. Please try again.',
 
-  // --- Move deep-layer errors (moveUtils) ---
   'move.error.taskMustBeInCategory': 'A task can only be moved into a category.',
   'move.error.taskNotFound': 'Task not found.',
   'move.error.alreadyInCategory': 'Task is already in that category.',
@@ -213,13 +189,11 @@ const en = {
   'move.error.tooDeep': 'Target is too deep for the moved category (max 3 levels).',
   'move.error.notAllowed': 'This move is not allowed.',
 
-  // --- Language switcher ---
   'language.switch': 'Change language',
   'language.current': 'Language: {{language}}',
 };
 
 const fr: Dictionary = {
-  // --- Commun / générique ---
   'common.confirm': 'Confirmer',
   'common.cancel': 'Annuler',
   'common.close': 'Fermer',
@@ -229,13 +203,14 @@ const fr: Dictionary = {
   'common.copied': 'Copié !',
   'common.loading': 'Chargement…',
 
-  // --- Interface de l’application / état vide ---
   'app.empty.title': 'Chaque histoire commence par une page blanche.',
   'app.empty.subtitle':
     'Créez votre première liste et donnez un foyer à vos notes, plans et idées.',
   'app.emptyCategoryHint': 'Cliquez sur « Catégorie » pour commencer.',
   'app.addCategory': 'Ajouter une nouvelle catégorie',
   'app.starred': 'Favoris',
+  'app.yourLists': 'Vos listes',
+  'app.version': 'Version de l’application {{version}}',
   'app.starredTab': 'Favoris ({{count}})',
   'app.addList': 'Liste',
   'app.importJson': 'Importer JSON',
@@ -252,7 +227,6 @@ const fr: Dictionary = {
     'Touchez l’étoile sur une tâche pour la garder ici.',
   'app.diagnostics': '{{sizeKb}} Ko · {{lines}} lignes · {{tasks}} tâches',
 
-  // --- Fenêtres de confirmation (suppression) ---
   'modal.deleteList.title': 'Supprimer la liste -  {{title}}',
   'modal.deleteList.message':
     'Êtes-vous vraiment sûr(e) de vouloir supprimer la liste « {{title}} » et tout son contenu ?',
@@ -271,13 +245,11 @@ const fr: Dictionary = {
   'modal.renameList': 'Renommer la liste',
   'modal.moveTo': 'Déplacer « {{title}} » vers…',
 
-  // --- Saisie de texte (nom de catégorie / liste) ---
   'prompt.categoryTitle': 'Titre de la catégorie',
   'prompt.subcategoryTitle': 'Titre de la sous-catégorie',
   'prompt.listTitle': 'Titre de la liste',
   'prompt.maxCharacters': 'Maximum {{count}} caractères.',
 
-  // --- Tâche ---
   'task.namePlaceholder': 'Nom de la tâche…',
   'task.untitled': 'Sans titre',
   'task.star': 'Mettre en favori',
@@ -311,7 +283,6 @@ const fr: Dictionary = {
     '{{count}} tâches détectées. Comment souhaitez-vous les coller ?',
   'task.addTasks': 'Ajouter {{count}} tâches',
   'task.pasteAsOneLine': 'Coller sur une seule ligne',
-  // --- Menu de catégorie ---
   'category.rename': 'Renommer',
   'category.keepOpen': 'Garder ouvert',
   'category.showCheckedAtBottom': 'Afficher les cochées en bas',
@@ -328,8 +299,7 @@ const fr: Dictionary = {
   'category.nestingLimit':
     'Limite d’imbrication atteinte ! Le niveau d’imbrication maximal est {{level}}.',
 
-  // --- En-tête de synchronisation ---
-  'sync.localOnly': 'Local uniquement — connectez-vous pour synchroniser',
+  'sync.localOnly': 'Local uniquement',
   'sync.connecting': 'Connexion…',
   'sync.syncing': 'Synchronisation…',
   'sync.synced': 'Synchronisé',
@@ -342,7 +312,6 @@ const fr: Dictionary = {
   'sync.indexedDbUnavailable':
     'IndexedDB est indisponible. Les modifications ne durent que tant que cette page est ouverte.',
 
-  // --- Codes d’erreur de synchronisation (issus de DriveSyncContext) ---
   'sync.error.unreachable':
     'Google Drive est inaccessible. Vos modifications sont enregistrées localement.',
   'sync.error.failed': 'Échec de la synchronisation avec Google Drive.',
@@ -355,13 +324,11 @@ const fr: Dictionary = {
     'Reconnectez Google Drive et terminez la synchronisation finale avant de vous déconnecter.',
   'sync.error.unexpected': 'Une erreur inattendue s’est produite.',
 
-  // --- Libellés des notifications ---
   'toast.success': 'Succès',
   'toast.error': 'Erreur',
   'toast.info': 'Info',
   'toast.dismiss': 'Fermer la notification',
 
-  // --- Recherche ---
   'search.placeholder': 'Rechercher des tâches, catégories, listes…',
   'search.clear': 'Effacer la recherche',
   'search.close': 'Fermer la recherche',
@@ -369,7 +336,6 @@ const fr: Dictionary = {
   'search.noResults': 'Aucun résultat pour « {{query}} »',
   'search.ariaLabel': 'Rechercher dans le document',
 
-  // --- Fenêtre de déplacement ---
   'move.current': '(actuelle)',
   'move.noDestinations':
     'Aucune autre destination disponible dans ce document.',
@@ -380,7 +346,6 @@ const fr: Dictionary = {
   'move.dest.fallbackList': 'la liste',
   'move.dest.fallbackCategory': 'cette catégorie',
 
-  // --- Importation (flux de l’app + erreurs profondes d’importTextbookJson) ---
   'import.docNotReady': 'Le document n’est pas prêt.',
   'import.docChanged':
     'Votre document actif a changé pendant l’importation. Veuillez réessayer.',
@@ -406,7 +371,6 @@ const fr: Dictionary = {
   'import.error.invalidTaskIn': 'Titre de tâche invalide dans « {{title}} ».',
   'import.error.noTasks': 'Aucune tâche trouvée dans ce JSON d’importation.',
 
-  // --- Liens partagés ---
   'link.saveTitle': 'Enregistrer le lien',
   'link.urlLabel': 'URL',
   'link.titleLabel': 'Titre de la tâche',
@@ -420,7 +384,6 @@ const fr: Dictionary = {
   'link.saveSuccess': 'Lien enregistré dans {{list}} / {{path}}.',
   'link.saveFailed': 'Le lien n’a pas pu être enregistré. Réessayez.',
 
-  // --- Erreurs profondes de déplacement (moveUtils) ---
   'move.error.taskMustBeInCategory':
     'Une tâche ne peut être déplacée que dans une catégorie.',
   'move.error.taskNotFound': 'Tâche introuvable.',
@@ -434,7 +397,6 @@ const fr: Dictionary = {
     'La destination est trop profonde pour la catégorie déplacée (3 niveaux max).',
   'move.error.notAllowed': 'Ce déplacement n’est pas autorisé.',
 
-  // --- Sélecteur de langue ---
   'language.switch': 'Changer de langue',
   'language.current': 'Langue : {{language}}',
 };

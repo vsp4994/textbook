@@ -60,7 +60,6 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     error instanceof TypeError ||
     (error instanceof DOMException && error.name === 'NetworkError');
 
-  // Initialize services after auth session is available
   useEffect(() => {
     apiServiceRef.current = createGoogleApiService({
       getAccessToken: () => authSessionRef.current.getAccessToken(),
@@ -175,7 +174,6 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
 
       const { syncedDocument } = await syncAgainstRemote(authenticatedUser.id, localDocument);
 
-      // This snapshot is exactly what Drive contains after this successful round.
       await dbStorage.saveSyncBase(authenticatedUser.id, syncedDocument);
 
       let hasPendingLocalChanges = false;
@@ -338,12 +336,10 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     const currentDocument = document.doc;
     if (!currentDocument?.syncMetadata.isDirty || !document.ownerUserId) return;
 
-    /* eslint-disable react-hooks/set-state-in-effect */
     if (!authSessionRef.current.hasValidAccessToken()) {
       setStatus('reauth-required');
       return;
     }
-    /* eslint-enable react-hooks/set-state-in-effect */
 
     syncTimerRef.current = setTimeout(() => {
       void syncNow();

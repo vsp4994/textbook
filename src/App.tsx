@@ -30,6 +30,7 @@ import {
 } from './utils/moveUtils';
 import { generateUUID } from './utils/uuid';
 import { SyncPanel } from './components/SyncPanel';
+import { ListSidebar } from './components/ListSidebar';
 import type { SearchNavigationTarget, SearchResult } from './search';
 import { createImportedList } from './importTextbookJson';
 import { buildLinkDestinationSections } from './utils/linkDestinations';
@@ -49,9 +50,6 @@ interface ToastState {
   id: number;
 }
 
-// Locates a todo by its globally-unique id across every list — the Starred view
-// spans all lists, so a task can live in any of them. Returns the live object
-// reference (no mutation) so callers can inspect the pre-mutation state.
 const findTodoAcrossLists = (lists: TodoList[], todoId: string): TodoItemType | null => {
   for (const list of lists) {
     const walk = (categories: Category[]): TodoItemType | null => {
@@ -137,14 +135,9 @@ const AppContent = ({ document }: AppContentProps) => {
 
   const importFileInputRef = useRef<HTMLInputElement>(null);
 
-  // Direction-aware slide for the mobile list switch — see the comparison below.
   const [prevActiveListId, setPrevActiveListId] = useState(activeListId);
   const [slideFrom, setSlideFrom] = useState<'left' | 'right'>('right');
 
-  // Floating toast (success/error/info) shown transiently at the bottom of the
-  // view — e.g. the "Task completed" confirmation when a task is checked from
-  // the Starred view. The Toast component owns its dismiss timer; App only
-  // decides when to show one.
   const [toast, setToast] = useState<ToastState | null>(null);
 
   // Reveal target for search navigation (see handleSearchNavigate). UI-only:
@@ -170,22 +163,16 @@ const AppContent = ({ document }: AppContentProps) => {
     }, delayMs);
   };
 
-  // Pending category-title prompt (replacement for the native prompt()).
   type CategoryPromptState =
     | { kind: 'root' }
     | { kind: 'subcategory'; parentCategory: Category };
   const [categoryPrompt, setCategoryPrompt] = useState<CategoryPromptState | null>(null);
 
-  // Pending list-title prompt (Add List / Rename List), same themed-modal
-  // pattern as the category prompt so native prompt() is gone entirely.
   type ListPromptState =
     | { kind: 'add' }
     | { kind: 'rename'; list: TodoList };
   const [listPrompt, setListPrompt] = useState<ListPromptState | null>(null);
 
-  // "Move to ..." destination picker. Closing the modal (or completing a move)
-  // clears this; the model (destination sections + entity title) is rebuilt from
-  // the live document each time the picker opens so it is always in sync.
   const [moveEntity, setMoveEntity] = useState<MoveEntity | null>(null);
   const [saveLinkState, setSaveLinkState] = useState<{
     url: string;
@@ -287,13 +274,6 @@ const AppContent = ({ document }: AppContentProps) => {
     return () => window.document.removeEventListener('click', handleDropdownClickOutside, true);
   }, []);
 
-  // Keep the active tab pill visible in the horizontally scrollable tab strip.
-  // Runs only when the active list changes (tab tap or finger swipe) — including
-  // the initial load — so the user always sees the current list in the nav bar.
-  // It compares viewport-relative rects (correct regardless of offsetParent)
-  // and scrolls ONLY the strip (never the page), and only when the active pill
-  // is actually cut off, so manual left/right touch scrolling of the strip is
-  // never interrupted.
   useEffect(() => {
     const tabList = tabListRef.current;
     const activeTab = tabList?.querySelector<HTMLElement>('.tab-item.active');
@@ -301,7 +281,7 @@ const AppContent = ({ document }: AppContentProps) => {
 
     const listRect = tabList.getBoundingClientRect();
     const tabRect = activeTab.getBoundingClientRect();
-    const padding = 8; // breathing room, mirrors the strip's 8px gap
+    const padding = 8;
     if (tabRect.left < listRect.left) {
       tabList.scrollBy({ left: tabRect.left - listRect.left - padding, behavior: 'smooth' });
     } else if (tabRect.right > listRect.right) {
@@ -330,8 +310,6 @@ const AppContent = ({ document }: AppContentProps) => {
         throw new Error('Your active document changed during import. Please try again.');
       }
 
-      // Single non-destructive document mutation, handled by useDocument's
-      // existing IndexedDB persistence and Google Drive dirty/sync logic.
       setActiveListId(list.id);
       updateDocument({
         ...latestDocument,
@@ -369,30 +347,17 @@ const AppContent = ({ document }: AppContentProps) => {
   const starredView = activeListId === STARRED_LIST_ID;
   const inActiveList = starredView ? () => true : (listId: string) => listId === activeListId;
 
-  // All starred todos across every list, recomputed whenever the document
-  // changes (updates are immutable, so any mutation replaces `doc`).
   const starredEntries = useMemo(() => (doc ? collectStarredItems(doc.lists) : []), [doc]);
 
-  // At least one real list exists. The Starred tab and the list-settings
-  // (reorder) button are only useful once there's a list to act on, so both
-  // are hidden until the first list is created.
   const hasLists = doc ? doc.lists.length > 0 : false;
 
-  // Developer-only diagnostics for the list-options menu footer. Visible when
-  // running the local dev server or when signed in as the maintainer, so it
-  // can be checked while developing without being exposed to other users.
   const { currentUser } = useDriveSync();
   const showDocDiagnostics =
     import.meta.env.DEV || currentUser?.emailAddress === 'vsp4994@gmail.com';
 
-  // The Import JSON feature is available only in local development and for the
-  // maintainer account.
   const showImportFeature =
     import.meta.env.DEV || currentUser?.emailAddress === 'vsp4994@gmail.com';
 
-  // Size / JSON-line / task-count of the document backing the app. Recomputed
-  // only when `doc` changes (updates are immutable, so any mutation replaces
-  // `doc`). Pretty-printed so "lines" matches how a saved .json file looks.
   const docDiagnostics = useMemo(() => {
     if (!doc) return null;
     const json = JSON.stringify(doc);
@@ -403,15 +368,6 @@ const AppContent = ({ document }: AppContentProps) => {
     };
   }, [doc]);
 
-  // Decide which side the entering list view slides in from. Nav order is
-  // Starred, then each list in order — the same order used by the horizontal
-  // swipe navigation — so a finger swipe RIGHT (to the previous list) makes the
-  // view appear to come from the LEFT, and a swipe LEFT (next list) from the
-  // RIGHT. Uses React's render-time "previous value" pattern (sets state during
-  // render, guarded by the changed-id comparison) so the modifier class is on
-  // the wrapper from its very first paint and the CSS animation starts on the
-  // correct side. Edge cases (initial load where prevIndex is -1, deleted list,
-  // newly added list) fall back to the default "from the right" slide.
   if (activeListId !== prevActiveListId) {
     const navIds = [STARRED_LIST_ID, ...(doc?.lists.map((list) => list.id) ?? [])];
     const prevIndex = navIds.indexOf(prevActiveListId);
@@ -454,7 +410,6 @@ const AppContent = ({ document }: AppContentProps) => {
     const target = doc.lists.find((list) => list.id === listId);
     if (!target) return;
 
-    // Close the tab-options-menu so it doesn't linger behind the modal
     setTabMenuOpen(false);
 
     setModalConfig({
@@ -483,7 +438,6 @@ const AppContent = ({ document }: AppContentProps) => {
     const target = doc.lists.find((list) => list.id === listId);
     if (!target) return;
 
-    // Close the tab-options-menu so it doesn't linger behind the modal.
     setTabMenuOpen(false);
     setListPrompt({ kind: 'rename', list: target });
   };
@@ -634,11 +588,6 @@ const AppContent = ({ document }: AppContentProps) => {
   ) => {
     if (!doc) return;
 
-    // Checking a task while in the Starred view must not leave the view. It just
-    // confirms the completion with a floating toast; the now-completed item drops
-    // out of the starred list on the next render (collectStarredItems excludes
-    // completed todos). Detect the unchecked → checked transition by applying the
-    // mutation to the live todo and comparing its completed flag.
     if (starredView) {
       const target = findTodoAcrossLists(doc.lists, todoId);
       if (target && mutation(target).completed === true && !target.completed) {
@@ -675,8 +624,6 @@ const AppContent = ({ document }: AppContentProps) => {
     });
   };
 
-  // --- "Move to ..." destination picker ---
-
   const handleMoveTodo = (todoId: string) => {
     setOpenDropdownId(null);
     setMoveEntity({ kind: 'task', todoId });
@@ -687,9 +634,6 @@ const AppContent = ({ document }: AppContentProps) => {
     setMoveEntity({ kind: 'category', categoryId });
   };
 
-  // Applies the move to the document, redirects to the destination list,
-  // reveals the moved entity (expanding collapsed ancestors, same UI-only
-  // mechanism as search navigation), and confirms with a success toast.
   const handleMoveConfirm = (target: MoveTarget) => {
     if (!doc || !moveEntity || !moveModel) return;
 
@@ -935,6 +879,19 @@ const AppContent = ({ document }: AppContentProps) => {
     setTabMenuOpen((open) => !open);
   };
 
+  useEffect(() => {
+    if (!tabMenuOpen) return;
+
+    const handleEscape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      setTabMenuOpen(false);
+      tabOptionsRef.current?.focus();
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [tabMenuOpen]);
+
   const handleReorderLists = (reordered: TodoList[]) => {
     if (!doc) return;
     updateDocument({ ...doc, lists: reordered });
@@ -980,7 +937,6 @@ const AppContent = ({ document }: AppContentProps) => {
     });
 
     if (result.todoId) {
-      // Focuses (and scrolls into view) the task's title input.
       setFocusInputId(result.todoId);
     }
 
@@ -994,10 +950,6 @@ const AppContent = ({ document }: AppContentProps) => {
     setModalConfig((currentConfig) => ({ ...currentConfig, isOpen: false }));
   };
 
-  // Prompt for creating a new category/subcategory title. Reuses the existing
-  // <Modal> with a themed text field as its children (no separate modal
-  // component); the shared hook owns the field state, counter, and hints.
-  // Must live before the `if (isLoading)` early return (hooks order).
   const categoryTitlePrompt = useTextPrompt({
     isOpen: categoryPrompt !== null,
     placeholder:
@@ -1014,7 +966,6 @@ const AppContent = ({ document }: AppContentProps) => {
     onClose: () => setCategoryPrompt(null),
   });
 
-  // List-title prompt (Add List / Rename List), sharing the same hook + Modal.
   const listTitlePrompt = useTextPrompt({
     isOpen: listPrompt !== null,
     initialValue: listPrompt?.kind === 'rename' ? listPrompt.list.title : '',
@@ -1030,12 +981,6 @@ const AppContent = ({ document }: AppContentProps) => {
     onClose: () => setListPrompt(null),
   });
 
-  // Position the tab-options reorder menu. Opens below the options button and
-  // flips above it when the menu wouldn't fit below the viewport's bottom edge
-  // (the same flip behavior as the task/category 3-dot menus, implemented per
-  // menu in useDropdownFlip). The menu's real height is only known while it is
-  // rendered, so it is positioned in a layout effect whenever it opens, and
-  // re-positioned on scroll/resize while it stays open.
   useLayoutEffect(() => {
     if (!tabMenuOpen) return;
     const button = tabOptionsRef.current;
@@ -1068,20 +1013,12 @@ const AppContent = ({ document }: AppContentProps) => {
     };
   }, [tabMenuOpen]);
 
-  // --- Horizontal swipe navigation between lists (mobile devices only) ---
-  // Swiping a finger left/right across the content opens the next/previous
-  // list, following the same left-to-right order as the tabs (Starred, then
-  // each list). Swipes that start on a text input/textarea are ignored so
-  // editing is never interrupted; vertical scrolling is untouched because a
-  // swipe only registers when horizontal travel clearly dominates. The gesture
-  // is gated on the *device* (a real touch/mobile device) rather than the
-  // viewport width, so a narrow desktop window never enables it.
   const isMobileDevice = useIsMobileDevice();
   const openAdjacentList = (direction: -1 | 1) => {
     if (!doc || doc.lists.length === 0) return;
     const navIds = [STARRED_LIST_ID, ...doc.lists.map((list) => list.id)];
     const targetId = navIds[navIds.indexOf(activeListId) + direction];
-    if (targetId === undefined) return; // boundary — no adjacent list
+    if (targetId === undefined) return;
     if (targetId === STARRED_LIST_ID) handleStarredClick();
     else handleTabClick(targetId);
   };
@@ -1103,11 +1040,6 @@ const AppContent = ({ document }: AppContentProps) => {
       ) != null,
   });
 
-  // --- Keyboard shortcuts: switch lists on the web view (desktop devices) ---
-  // ⌥⌘← / ⌥⌘→ (Alt+Meta+ArrowLeft/Right) opens the previous/next list, mirroring
-  // the mobile swipe above so both inputs share the same nav order. Active only
-  // on web (non-mobile) devices; the shortcut registry lives in `src/keyboard/`
-  // so more shortcuts can be added there without touching App.
   useKeyboardShortcuts({
     handlers: {
       'navigation.nextList': () => openAdjacentList(1),
@@ -1143,6 +1075,14 @@ const AppContent = ({ document }: AppContentProps) => {
           onSearchNavigate={handleSearchNavigate}
         />
       </nav>
+
+      <ListSidebar
+        lists={doc?.lists ?? []}
+        activeListId={activeListId}
+        starredCount={starredEntries.length}
+        onSelectList={handleSelectList}
+        onSelectStarred={handleStarredClick}
+      />
 
       <main ref={appBodyRef} className="app-body">
         {starredView ? (
@@ -1202,12 +1142,11 @@ const AppContent = ({ document }: AppContentProps) => {
           {doc?.lists.map((list) => (
             <button
               key={list.id}
-              className={`tab-item ${list.id === activeListId ? 'active' : ''}`}
+              className={`tab-item mobile-list-tab ${list.id === activeListId ? 'active' : ''}`}
               onClick={() => handleTabClick(list.id)}
               type="button"
             >
               {list.title}
-              {/* <span>{list.title}<br /> <span className='tab-list-item-index'>{index + 1}</span></span> */}
             </button>
           ))}
 
@@ -1244,10 +1183,11 @@ const AppContent = ({ document }: AppContentProps) => {
               onClick={toggleTabMenu}
               type="button"
               title={t('app.listOptions')}
+              aria-label={t('app.listOptions')}
+              aria-expanded={tabMenuOpen}
             >
               <Icon name="ri-list-settings-line" />
             </button>
-
 
             {tabMenuOpen && doc && (
               <div
@@ -1261,7 +1201,6 @@ const AppContent = ({ document }: AppContentProps) => {
                   '--tab-menu-top': `${tabMenuPos.top}px`,
                 } as CSSProperties}
               >
-                {/* <div className="tab-options-menu-footer">{t('app.dragToReorder')}</div> */}
                 <button
                   className="tab-options-add-list"
                   onClick={() => {

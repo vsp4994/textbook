@@ -5,7 +5,6 @@ import type { SearchResult } from './types';
 
 export interface UseGlobalSearchOptions {
   document: AppDocument | null;
-  /** Called once when the user clicks a result; closes the search afterwards. */
   onNavigate: (result: SearchResult) => void;
 }
 
@@ -19,10 +18,6 @@ export interface UseGlobalSearchReturn {
   handleSelect: (result: SearchResult) => void;
 }
 
-/**
- * Owns the search widget's UI state: whether the overlay is open, the current
- * query, and the (memoized) matching results. Closes on Escape.
- */
 export const useGlobalSearch = ({ document, onNavigate }: UseGlobalSearchOptions): UseGlobalSearchReturn => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');

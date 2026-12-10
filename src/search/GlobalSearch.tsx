@@ -9,7 +9,6 @@ import { useI18n } from '../i18n';
 
 export interface GlobalSearchProps {
   document: AppDocument | null;
-  /** Called when the user picks a result; App reveals + navigates to it. */
   onNavigate: (result: SearchResult) => void;
 }
 
@@ -52,8 +51,6 @@ export const GlobalSearch = ({ document, onNavigate }: GlobalSearchProps) => {
               )}
             </div>
           </div>,
-          // `globalThis.document` (not the `document` prop, which shadows the
-          // global DOM document when destructured above).
           globalThis.document.body
         )}
     </div>

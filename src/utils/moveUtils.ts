@@ -21,41 +21,29 @@ import { deleteCategoryRecursive, deleteTodoItem, findCategoryById } from './cat
  *   itself or one of its own descendants.
  */
 
-/** The entity the user wants to move (ids are globally unique UUIDs). */
 export type MoveEntity =
   | { kind: 'task'; todoId: string }
   | { kind: 'category'; categoryId: string };
 
-/**
- * Where a task/category may be moved. Tasks land inside categories. Categories
- * land either at a list root (becoming a Main Category, depth 1) or as a child
- * of an existing category (depth recomputed from the target's position).
- */
 export type MoveTarget =
   | { kind: 'list-root'; listId: string }
   | { kind: 'category'; listId: string; categoryId: string };
 
-/** One clickable destination shown in the move modal. */
 export interface MoveNode {
   target: MoveTarget;
-  /** Unique key within the modal. */
   id: string;
   title: string;
-  /** Original depth (1..MAX_DEPTH) — used only for visual indentation. */
   depth: number;
   disabled: boolean;
   disabledReason?: string;
   isCurrent?: boolean;
 }
 
-/** One list's block of destinations in the modal. */
 export interface MoveSection {
   listId: string;
   listTitle: string;
   isCurrentList: boolean;
-  /** "Make it a Main Category in this list" entry (tasks never get one). */
   rootTarget: MoveNode | null;
-  /** Category destinations in tree order. */
   nodes: MoveNode[];
 }
 
@@ -67,11 +55,8 @@ export interface MoveModel {
 export interface MoveOutcome {
   document: AppDocument;
   targetListId: string;
-  /** Category ids (root → target) that must be expanded for the move to be visible. */
   expandCategoryIds: string[];
-  /** Present for category moves — scrolls the moved category into view. */
   focusCategoryId?: string;
-  /** Present for task moves — scrolls/focuses the moved task. */
   focusTodoId?: string;
 }
 
@@ -81,7 +66,6 @@ const assignDepths = (category: Category, depth: number): Category => ({
   subcategories: category.subcategories.map((sub) => assignDepths(sub, depth + 1)),
 });
 
-/** Every descendant id of the given tree (the top-level nodes themselves are excluded). */
 const collectSubtreeIds = (categories: Category[]): string[] =>
   categories.flatMap((category) => [category.id, ...collectSubtreeIds(category.subcategories)]);
 
@@ -95,9 +79,7 @@ export interface CategoryLocation {
   listId: string;
   category: Category;
   parentCategoryId: string | null;
-  /** Id path from the list root down to (and including) this category. */
   categoryPath: string[];
-  /** Every descendant id (used for cycle checks and model filtering). */
   subtreeIds: string[];
   /** Deepest-node depth inside the subtree (the category itself = 1). */
   subtreeDepth: number;
@@ -140,7 +122,6 @@ const findCategoryInTree = (
 export interface TaskLocation {
   task: TodoItemType;
   listId: string;
-  /** The category that directly owns the task. */
   categoryId: string;
 }
 
@@ -165,7 +146,6 @@ const findTaskInCategoryTree = (
   return null;
 };
 
-/** Id path from the list root down to (and including) `categoryId`. Empty when missing. */
 export const getCategoryPath = (categories: Category[], categoryId: string): string[] => {
   for (const category of categories) {
     if (category.id === categoryId) return [category.id];
@@ -175,7 +155,6 @@ export const getCategoryPath = (categories: Category[], categoryId: string): str
   return [];
 };
 
-/** Title version of getCategoryPath (used in success toasts). */
 export const getCategoryTitlePath = (categories: Category[], categoryId: string): string[] => {
   for (const category of categories) {
     if (category.id === categoryId) return [category.title];
@@ -184,8 +163,6 @@ export const getCategoryTitlePath = (categories: Category[], categoryId: string)
   }
   return [];
 };
-
-// --- Insert helpers (all immutable tree transforms) ---
 
 const appendTodoToCategory = (
   categories: Category[],
@@ -219,8 +196,6 @@ const appendCategoryToChild = (
       }
   );
 
-// --- Destination model ---
-
 const makeNode = (
   listId: string,
   category: Category,
@@ -249,7 +224,6 @@ const makeSection = (
   nodes,
 });
 
-/** Depth cap check: the moved subtree must fit under a target at `targetDepth`. */
 const fitsUnder = (targetDepth: number, subtreeDepth: number): string | undefined =>
   targetDepth + subtreeDepth <= MAX_DEPTH
     ? undefined
@@ -263,7 +237,6 @@ const walkDestinations = (
     excludeNodeIds: Set<string>;
     /** Skip this node and its entire subtree (e.g. own descendants — cycles). */
     pruneSubtreeIds: Set<string>;
-    /** Keep the source node visible, but disabled, because it is a no-op destination. */
     disabledNodeIds: Set<string>;
     depthCheck: (category: Category) => boolean;
   },
@@ -275,9 +248,6 @@ const walkDestinations = (
       if (options.disabledNodeIds.has(category.id)) {
         nodes.push(makeNode(listId, category, undefined, true));
       }
-      // Hidden row (no-op / would-be cycle), but its other branches remain
-      // valid homes — e.g. a task's current parent still contains the
-      // subcategories the task could move into.
       walkDestinations(listId, category.subcategories, options, nodes);
       continue;
     }
@@ -289,16 +259,6 @@ const walkDestinations = (
   }
 };
 
-/**
- * Builds the destination list for the move modal. Returns null when the entity
- * is not found in the current document.
- *
- * Sections are in document order, the entity's own list first. The current
- * list always shows its full category tree (the flexible rule set lets tasks
- * and sub-categories nest anywhere in it); other lists show only Main
- * Categories for tasks and Depth2/Depth3 entities, but the full tree for a
- * Main Category entity (which may nest anywhere).
- */
 export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel | null => {
   const lists = doc.lists;
 
@@ -310,9 +270,6 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
       const isCurrentList = list.id === taskLocation.listId;
       const nodes: MoveNode[] = [];
       if (isCurrentList) {
-        // Any category in the current list is a valid home, except the task's
-        // current parent (moving onto it is a no-op). Its subcategories stay
-        // eligible, so they are excluded from the walk without pruning them.
         walkDestinations(
           list.id,
           list.categories,
@@ -325,7 +282,6 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
           nodes
         );
       } else {
-        // Other lists: only Main Categories can host a task.
         list.categories.forEach((category) =>
           nodes.push(makeNode(list.id, category))
         );
@@ -346,8 +302,6 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
   const sections = lists.map((list) => {
     const isCurrentList = list.id === categoryLocation.listId;
 
-    // "Make it a Main Category": always offered for other lists; within the
-    // current list only when the entity is not already a root there.
     const rootTarget: MoveNode | null =
       !isCurrentList || !isMainCategory
         ? {
@@ -367,16 +321,12 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
     // pruned entirely (moving into one's own subtree is a cycle).
     const pruneSubtreeIds = new Set(categoryLocation.subtreeIds);
     const excludeNodeIds = new Set([movedCategory.id]);
-    // Dropping the entity back under its own parent is an in-place no-op.
     if (isCurrentList && categoryLocation.parentCategoryId) {
       excludeNodeIds.add(categoryLocation.parentCategoryId);
     }
 
     const nodes: MoveNode[] = [];
     if (isCurrentList || isMainCategory) {
-      // Current list (full tree for any category) or another list hosting a
-      // Main Category (Depth1 can become Depth1/2/3 anywhere). The whole tree
-      // is offered, with depth-capped destinations disabled.
       walkDestinations(
         list.id,
         list.categories,
@@ -389,7 +339,6 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
         nodes
       );
     } else {
-      // Other lists for a Depth2/Depth3: only Main Categories can host it.
       list.categories.forEach((category) =>
         nodes.push(makeNode(list.id, category, fitsUnder(category.depth, subtreeDepth)))
       );
@@ -400,8 +349,6 @@ export const buildMoveModel = (entity: MoveEntity, doc: AppDocument): MoveModel 
 
   return { entityTitle: movedCategory.title, sections };
 };
-
-// --- Applying moves ---
 
 export const moveTask = (doc: AppDocument, todoId: string, target: MoveTarget): MoveOutcome => {
   if (target.kind !== 'category') {
@@ -414,9 +361,6 @@ export const moveTask = (doc: AppDocument, todoId: string, target: MoveTarget): 
     throw new Error('Task is already in that category.');
   }
 
-  // Remove from the source category, then append at the destination. The two
-  // sequential immutable maps also handle the same-list case correctly, because
-  // removal and insertion target different categories.
   let lists = doc.lists.map((list) =>
     list.id === location.listId
       ? { ...list, categories: deleteTodoItem(list.categories, todoId) }
@@ -444,7 +388,6 @@ export const moveCategory = (doc: AppDocument, categoryId: string, target: MoveT
   if (!location) throw new Error('Category not found.');
 
   if (target.kind === 'category') {
-    // Cycle guard: a category can never become a child of itself or a descendant.
     if (target.categoryId === categoryId || location.subtreeIds.includes(target.categoryId)) {
       throw new Error('A category cannot be moved into itself or its own subcategories.');
     }
@@ -458,7 +401,6 @@ export const moveCategory = (doc: AppDocument, categoryId: string, target: MoveT
     }
   }
 
-  // Remove from the source list first (immutable), then insert at the target.
   let lists = doc.lists.map((list) =>
     list.id === location.listId
       ? { ...list, categories: deleteCategoryRecursive(list.categories, categoryId) }
@@ -504,6 +446,4 @@ export const moveCategory = (doc: AppDocument, categoryId: string, target: MoveT
     focusCategoryId: categoryId,
   };
 };
-
-
 

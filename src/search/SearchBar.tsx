@@ -8,11 +8,6 @@ export interface SearchBarProps {
   onClose: () => void;
 }
 
-/**
- * Molecule — the full-width search bar pinned to the top of the overlay. The
- * text input stretches to fill the whole header width (same footprint as the
- * sync panel it replaces), with an explicit close button beside it.
- */
 export const SearchBar = ({ value, onChange, onClose }: SearchBarProps) => {
   const { t } = useI18n();
   return (

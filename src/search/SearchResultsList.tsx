@@ -8,11 +8,6 @@ export interface SearchResultsListProps {
   onSelect: (result: SearchResult) => void;
 }
 
-/**
- * Molecule — the scrollable results dropdown that hangs below the search bar.
- * It is the only scroll container of the overlay, so any number of hits can be
- * browsed without pushing the search bar off-screen.
- */
 export const SearchResultsList = ({ results, query, onSelect }: SearchResultsListProps) => {
   const { t } = useI18n();
   if (results.length === 0) {

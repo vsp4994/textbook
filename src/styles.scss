@@ -1,6 +1,5 @@
-// SCSS Styles for Portable Checklist React PWA
+@use './list-sidebar';
 
-// Color Variables - Dark Mode
 $primary-color: #da881e;
 $primary-hover: #dc9639;
 $bg-color: #0f172a;
@@ -13,14 +12,17 @@ $danger-color: #ff5050;
 $warning-color: #fbbf24;
 $focus-color: #60a5fa;
 
-// Spacing & Borders
 $border-radius: 6px;
 $transition-speed: 0.2s;
+
+@include list-sidebar.styles(
+    $bg-color, $card-bg, $text-color, $text-muted,
+    $border-color, $primary-color, $focus-color
+);
 
 .category-header,
 .icon-btn {
     background: rgba(15, 23, 42, 0.42);
-    // border: 1px solid rgba(148, 163, 184, 0.26);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     color: $text-muted;
     position: relative;
@@ -48,9 +50,6 @@ $transition-speed: 0.2s;
         animation: list-slide-in 200ms ease-in;
     }
 
-    // Direction-aware variant: enter from the LEFT (finger swipe to the right
-    // / moving to a "previous" list). Only overrides the keyframes name — the
-    // 300ms ease-in timing comes from the base rule above.
     .list-wrapper.slide-from-left,
     .starred-wrapper.slide-from-left {
         animation-name: list-slide-in-from-left;
@@ -81,8 +80,6 @@ $transition-speed: 0.2s;
     }
 }
 
-
-// Mixins
 @mixin focus-outline {
     &:focus-visible {
         outline: 3px solid $focus-color;
@@ -95,25 +92,16 @@ $transition-speed: 0.2s;
     align-items: center;
 }
 
-// Reset & Base Layout
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
 }
 
-// Global tap / click highlight
-// The browser paints a default blue/gray background flash on any element when
-// you click or tap it. Replace it with a subtle, theme-neutral pressed tint so
-// every button shows the same clean, on-brand background instead.
 * {
     -webkit-tap-highlight-color: rgba(255, 255, 255, 0.12);
 }
 
-// Consistent pressed ("active") background on mouse clicks for the controls
-// that are otherwise transparent, matching the dark theme. Colored variants
-// (.btn-primary/.btn-danger/.btn-warning) and the already-selected tab keep
-// their own backgrounds so nothing visually regresses while pressed.
 .btn:active:not(.btn-primary):not(.btn-danger):not(.btn-warning),
 .icon-btn:active,
 .tab-item:active:not(.active),
@@ -122,28 +110,18 @@ $transition-speed: 0.2s;
     background-color: rgba(255, 255, 255, 0.12);
 }
 
-// Global smooth scrolling — the single place handling every scroll container:
-// the document scroll (html/body), the tab navigation bar, the reorder-options
-// dropdown, the debug JSON panel, etc. `scroll-behavior` is NOT inherited, so
-// setting it only on `html` would only smooth the page; the universal selector
-// covers all scroll containers at once. Non-scroll elements ignore it, and the
-// `prefers-reduced-motion: reduce` block at the bottom overrides this to
-// `auto` for users who have disabled motion.
 * {
     scroll-behavior: smooth;
 }
 
 body {
-    // font-family: 'Courier New', Courier, monospace;
     background-color: $bg-color;
     color: $text-color;
     line-height: 1.5;
     font-size: 14px;
-    // Use `overflow-x: clip` instead of `hidden`: `hidden` makes this element a
-    // scroll container, which silently disables `position: sticky` on descendant
-    // category headers. `clip` still prevents horizontal page scroll but does NOT
-    // create a scroll container, so sticky headers work.
-    overflow-x: clip; // Prevent horizontal page scroll
+
+    // Unlike hidden, clip preserves sticky descendants without creating a scroll container.
+    overflow-x: clip;
     max-width: 100vw;
 }
 
@@ -152,32 +130,12 @@ body {
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    // gap: 16px;
-    // padding: 16px;
-    // `clip` (not `hidden`) so it does not become a scroll container and break
-    // sticky category headers while still preventing horizontal overflow.
-    overflow-x: clip; // Prevent horizontal overflow
-    // Fill at least the full viewport height on ALL screens so the sticky
-    // footer bar always sits at the very bottom of the viewport, even on short
-    // pages. `.app-body` flex-grows below (see .app-body) to absorb the leftover
-    // space so the footer lands on the container's bottom edge on web too.
-    // (Previously mobile-only; the `100dvh` line is the modern viewport-height
-    // unit, with `100vh` kept as the fallback for browsers without dvh.)
+
+    overflow-x: clip;
     min-height: 100vh;
     min-height: 100dvh;
-
-    @media (max-width: 768px) {
-        // padding: 12px;
-        // gap: 12px;
-    }
-
-    @media (max-width: 600px) {
-        // padding: 0px;
-        // margin-top: 10px;
-    }
 }
 
-// Sync status header — now rendered in the nav slot at the top of the page.
 .app-header {
     background-color: $card-bg;
     padding: 16px;
@@ -191,10 +149,6 @@ body {
 
     @media (max-width: 600px) {
         padding: 4px;
-
-        // Pin the header to the top of the viewport on mobile only. `sticky`
-        // keeps it in normal document flow so nothing overlaps or changes; the
-        // bottom shadow gives it a floating look above the scrolling content.
 
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     }
@@ -211,7 +165,6 @@ body {
 .sync-status {
     display: flex;
     align-items: center;
-    // flex-direction: column;
     gap: 4px;
 
     .indicator-label {
@@ -282,26 +235,15 @@ body {
     font-size: 0.75rem;
 }
 
-// Tabbed Navigation Bar — now rendered in the footer slot at the bottom of the page.
 .tab-navigation {
-    // Pin the tab bar to the bottom of the viewport on scroll so the current
-    // list tabs stay accessible while reading/editing a long list. Needs an
-    // opaque background so content scrolling underneath does not show through.
     position: sticky;
     bottom: 0;
     z-index: 30;
     background-color: $card-bg;
-    // box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-    // padding-top: 4px;
 
-    // border-bottom: 2px solid $border-color;
     width: 100%;
     height: 50px;
 
-    // Lay the scrollable tab pills next to the pinned "options" button so that
-    // button always stays in the right corner. `clip` (not `hidden`) avoids
-    // turning this element into a scroll container (which would swallow sticky
-    // descendants) while still preventing any horizontal page overflow.
     display: flex;
     align-items: stretch;
     gap: 4px;
@@ -313,19 +255,15 @@ body {
         gap: 8px;
         scroll-behavior: smooth;
 
-        // Fill the remaining width (growing into free space, which pushes the
-        // options button into the far right corner) while scrolling overflow
-        // tabs horizontally. `min-width: 0` lets this flex item shrink below
-        // its content width so `overflow-x` can engage.
         flex: 1 1 auto;
         min-width: 0;
         overflow-x: auto;
         overflow-y: hidden;
-        scrollbar-width: none; // Firefox
-        -webkit-overflow-scrolling: touch; // iOS smooth scrolling
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
 
         &::-webkit-scrollbar {
-            display: none; // Chrome/Safari
+            display: none;
         }
 
         .tab-list-item-index {
@@ -347,7 +285,6 @@ body {
     background-color: transparent;
     border: 1px solid transparent;
     border-bottom: none;
-    // border-radius: 0px 0px 8px 8px;
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
@@ -364,7 +301,6 @@ body {
 
     &.active {
         background-color: $bg-color;
-        // border-color: $border-color;
         color: $primary-color;
         font-weight: 600;
         position: relative;
@@ -377,11 +313,7 @@ body {
     }
 }
 
-// Pinned "Starred" tab. Sits OUTSIDE (to the left of) the scrollable .tab-list,
-// so it never scrolls away and is always visible. Inherits .tab-item's look but
-// is styled as a permanent fixture of the nav.
 .tab-item.starred-tab {
-    // Keeps the tab from being squeezed when many list tabs are open.
     flex-shrink: 0;
     box-shadow: 4px 0 8px rgba(0, 0, 0, 0.5);
 
@@ -404,8 +336,6 @@ body {
         padding: 2px 8px;
     }
 
-    // On small screens there is no room for a label beside the other tabs, so
-    // show the star icon only (the button still has a title/tooltip).
     @media (max-width: 600px) {
         width: 50px;
         padding: 6px 8px;
@@ -417,17 +347,8 @@ body {
     }
 }
 
-
-// Main App Area and Layouts
 .app-body {
-    // Absorb leftover viewport height so the sticky footer is pushed down to
-    // the very bottom of the screen on every breakpoint. The app-container
-    // above carries `min-height: 100dvh`, and this item flex-grows to fill the
-    // remaining space (previously mobile-only; now shared with web/desktop).
     flex: 1 1 auto;
-    // `min-height: 0` lets the flex item shrink below its content so the flex
-    // "grow to fill" math works (the previous `min-height: 50vh` is no longer
-    // needed — flex-grow replaces it).
     min-height: 0;
 
     @media (max-width: 600px) {
@@ -449,15 +370,8 @@ body {
     @media (min-width: 601px) {
         flex: 1 1 0;
         min-height: 0;
+        padding-left: 16px;
     }
-}
-
-.list-header-row {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    margin-top: 6px;
-
 }
 
 .list-header-row {
@@ -465,7 +379,7 @@ body {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin-top: 6px;
+    margin: 16px 16px 16px 0;
 }
 
 .list-title {
@@ -477,20 +391,12 @@ body {
     overflow-wrap: anywhere;
 }
 
-// Starred view — the pinned tab renders a virtual "list" of every todo starred
-// across all lists, grouped by its source list.
 .starred-wrapper {
     max-width: 720px;
     margin: 0 auto;
     padding: 6px;
 }
 
-// In the web view (>= 601px) each starred list-group renders as a fixed 400px
-// card, matching the kanban category-card width. `.starred-wrapper` uses auto
-// horizontal margins inside the flex-column `.app-body`, which makes it
-// shrink-to-fit its content on desktop; the fixed width anchors each group so
-// a sparse starred view doesn't collapse into a very narrow column. (Mobile is
-// untouched — `.app-body` isn't flex there, so groups stretch full width.)
 .starred-group {
     @media (min-width: 601px) {
         width: 400px;
@@ -569,17 +475,11 @@ body {
         margin-top: 10px;
     }
 
-    // One bordered "card" per owning category. The category breadcrumb
-    // (.starred-item-context) is its heading at the top-left instead of being
-    // repeated under every task inside.
     .starred-context-box {
         border: 1px solid $border-color;
         border-radius: 10px;
-        // No `overflow: hidden` here: the task-options `.dropdown-menu` is
-        // absolutely positioned and must be allowed to float out of the box,
-        // otherwise it is clipped and appears cut off inside the card. Same
-        // approach as .category-card's `overflow: visible`. The rounded top
-        // corners are preserved by rounding the header strip below instead.
+
+        // Task menus must be able to extend beyond the card.
         overflow: visible;
         background-color: rgba($card-bg, 0.35);
 
@@ -592,10 +492,6 @@ body {
             font-weight: 600;
             color: $text-muted;
             background-color: rgba($primary-color, 0.07);
-            // Round only the two top corners to match the box's 10px radius
-            // minus its 1px border, so the header background nestles inside
-            // the rounded card without clipping the dropdown (a.k.a. the
-            // .category-header approach: round, don't clip).
             border-radius: 9px 9px 0 0;
             border-bottom: 1px solid $border-color;
             white-space: nowrap;
@@ -624,15 +520,6 @@ body {
     }
 }
 
-
-// Floating toast notification, shown at the bottom of the viewport — e.g. the
-// "Task completed" confirmation when a todo is checked from the Starred view,
-// or the "Task … was moved to …" confirmation. It renders as a neutral card
-// (card background + border + radius) with a single row layout — filled status
-// icon (left) · message (middle, wrapping) · close button (right) — all
-// vertically aligned. The severity is conveyed only by the coloured status
-// icon; the close button lets the user dismiss it before the 7s auto-dismiss,
-// and the message wraps freely (2–3 lines on small screens) without truncation.
 .toast {
     position: fixed;
     left: 50%;
@@ -668,9 +555,6 @@ body {
         overflow-wrap: anywhere;
         word-break: break-word;
 
-        // Emphasised titles inside e.g. the "was moved to" message. Bold +
-        // italic so the entity and destination stand out and wrap to multiple
-        // lines on small screens (never truncated).
         .toast-title {
             color: $primary-color;
             font-weight: 700;
@@ -697,7 +581,6 @@ body {
         }
     }
 
-    // The severity only colours the filled status icon, never the card itself.
     &.toast--success .toast-status-icon {
         color: $success-color;
     }
@@ -723,7 +606,6 @@ body {
     }
 }
 
-// Screen-reader-only span naming the icon inside the toast.
 .toast-sr-only {
     position: absolute;
     width: 1px;
@@ -736,33 +618,25 @@ body {
     border: 0;
 }
 
-
 .categories-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 8px;
 
-    // Mobile keeps its proven single-column vertical scroll — untouched.
     @media (max-width: 600px) {
         grid-template-columns: 1fr;
         gap: 12px;
     }
 
-    // On web, lay the category cards out side-by-side like a kanban board
-    // instead of letting them wrap below: a single non-wrapping row with
-    // horizontal scrolling. Fixed-width columns plus `align-items: flex-start`
-    // (instead of the grid's stretch behaviour) also mean only the actively
-    // expanded card grows — other cards no longer look like they "open" when a
-    // neighbour is expanded/collapsed.
     @media (min-width: 601px) {
         display: flex;
         flex-direction: row;
         flex-wrap: nowrap;
-        align-items: flex-start; // keep — cards don't stretch, as before
+        align-items: flex-start;
         flex: 1 1 0;
         min-height: 0;
         overflow-x: auto;
-        overflow-y: auto; // was hidden — see tradeoff below
+        overflow-y: auto;
         padding-bottom: 8px;
 
         >.category-card {
@@ -772,57 +646,31 @@ body {
     }
 }
 
-// Categories and subcategories nesting
 .category-card {
-    // background-color: $card-bg;
     background-color: rgba($card-bg, 0.35);
     border-radius: $border-radius;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    border: 0.5px solid $border-color;
     overflow: visible;
 
     &.depth-1 {
-        border-left: 2px solid #bd6b00;
+        border-left: 1px solid #bd6b00;
     }
 
-    // Nested categories get a full colored outline on every side so they are
-    // easy to distinguish from top-level (depth-1) cards.
     &.depth-2 {
-        border-left: 2px solid #9d52a7;
+        border-left: 1px solid #9d52a7;
     }
 
     &.depth-3 {
-        border-left: 2px solid #16a34a;
+        border-left: 1px solid #16a34a;
     }
 
-    // When a category's settings dropdown is open, raise THAT card's header so
-    // its menu paints above the task rows. This is needed at EVERY breakpoint:
-    // - on mobile, above the other sticky headers (a lower category's sticky
-    //   header, later in the DOM with the same/higher z-index, would otherwise
-    //   cover the open menu as you scroll);
-    // - on the web view, because `.category-header` forms its own stacking
-    //   context (`isolation: isolate` + backdrop-filter), so the menu's large
-    //   z-index is trapped inside it — without raising the header, the task
-    //   rows further down the DOM paint on top of the open menu.
+    // Raise the header's stacking context so its menu can cover adjacent task rows.
     &.dropdown-open {
         >.category-header {
             z-index: 9999 !important;
         }
     }
 
-    // Tint each hierarchy level's header to match its colored left border, so
-    // the depth is easy to pick out even when just scanning the headers.
-    // &.depth-1>.category-header {
-    //     background-color: #292E3A;
-    // }
-
-    // &.depth-2>.category-header {
-    //     background-color: #272C43;
-    // }
-
-    // &.depth-3>.category-header {
-    //     background-color: #1F323D;
-    // }
 }
 
 // On mobile, pin nested category headers BELOW the sticky parent header so the
@@ -846,31 +694,16 @@ body {
 }
 
 .category-header {
-    // padding: 4px 0px;
-    // background-color: rgba($border-color, 0.2);
-    // Round only the top corners to match the `.category-card` radius, so the
-    // header does not show sharp square corners poking past the card edge.
     border-radius: $border-radius;
     display: flex;
     justify-content: space-between;
     align-items: center;
 
-    // Sticky category header on mobile so the currently-viewed category /
-    // subcategory stays visible at the top of the screen while scrolling.
-    // Nested (deeper) headers stack BELOW the pinned parent header (see the
-    // mobile offset rules after .category-card) to form a hierarchy "breadcrumb".
-    // An opaque background + shadow gives separation from scrolled content.
     @media (max-width: 600px) {
         position: sticky;
         top: 0;
         z-index: 20;
-        // background-color: $bg-color;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-        // Keep the header height consistent (~36px) so the stacked sticky
-        // offsets (36px per depth level) line up without overlap.
-        // NOTE: nowrap is applied only to the title row (.category-meta) below,
-        // NOT to this header, because `white-space` is inherited and would
-        // otherwise also force the .dropdown-menu (a child) onto one line.
 
         .category-meta {
             .category-header-title-button {
@@ -880,7 +713,6 @@ body {
                 }
             }
 
-            // min-width: 0;
             white-space: nowrap;
 
         }
@@ -937,12 +769,6 @@ body {
     }
 }
 
-// Main (depth-1) category headers in the web view render WITHOUT a fold chevron
-// (top-level categories are always open there — see forceOpenOnWeb). Give their
-// title only a small left inset instead of the full chevron footprint, so depth-1
-// titles sit noticeably closer to the card edge than the depth-2/3 headers that
-// still show the chevron. 8px = a small breathing room consistent with the
-// chevron's 4px side margins + the button's 4px flex gap.
 @media (min-width: 601px) {
     .category-card.depth-1 > .category-header .category-title {
         margin-left: 8px;
@@ -950,20 +776,9 @@ body {
 }
 
 .category-body {
-    // Always mounted (rather than conditionally rendered) so open/close can be
-    // animated. Height collapse is TWO nested grid tracks, both animating
-    // between 1fr (open) and 0fr (collapsed):
-    //   - the outer .category-body collapses its own track;
-    //   - the padding-less .category-body__collapse collapses its own track and
-    //     clips its content only while collapsing, so the folded height is
-    //     truly 0 even though .category-body__inner keeps its 8px padding.
-    // `grid-template-columns: minmax(0, 1fr)` + `min-width: 0` through the
-    // whole chain (body -> collapse -> inner -> todo-row -> title input) keeps
-    // deeply nested cards (depth 2/3) and long titles from overflowing the card.
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr;
-    // Animate both directions: opening (0fr -> 1fr) and closing (1fr -> 0fr).
     transition: grid-template-rows $transition-speed ease;
     min-width: 0;
 
@@ -972,8 +787,6 @@ body {
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: 1fr;
         transition: grid-template-rows $transition-speed ease;
-        // Lets the track collapse fully to 0fr (min-height: 0 is required for
-        // the grid item to shrink below its content height).
         min-height: 0;
         min-width: 0;
     }
@@ -990,10 +803,7 @@ body {
     &.is-collapsed {
         grid-template-rows: 0fr;
 
-        // This wrapper has no padding, so its 0fr track folds to 0 even though
-        // __inner keeps 8px of padding. Clip only while collapsed so
-        // absolutely-positioned task/category dropdown menus (which may reach
-        // past a card edge) are never cut off while the card is open.
+        // Clip only collapsed content; open task menus extend beyond their category.
         .category-body__collapse {
             grid-template-rows: 0fr;
             overflow: hidden;
@@ -1001,15 +811,11 @@ body {
     }
 }
 
-// Todo Item
 .todo-item {
     display: flex;
     flex-direction: column;
     gap: 8px;
 
-    // A task that has a description carries the single-line preview chip tucked
-    // flush underneath its row (it sticks to the bottom of the task), so remove
-    // the usual gap between the row and the chip.
     &.has-description {
         gap: 0;
     }
@@ -1026,9 +832,6 @@ body {
     display: flex;
     align-items: center;
     gap: 4px;
-    // Lets this flex row (and its flex-grow title input) shrink inside the
-    // grid-track chain (category-body -> collapse -> inner) at depth 2/3 so
-    // long titles wrap instead of overflowing the card.
     min-width: 0;
 
     &__actions {
@@ -1072,9 +875,6 @@ body {
         }
     }
 
-    // A quick depress as the checkbox is clicked gives tactile feedback that
-    // pairs with the item moving to the bottom when "Show checked at bottom"
-    // is enabled.
     &:active {
         transform: scale(0.85);
     }
@@ -1140,9 +940,6 @@ body {
 
 .todo-title-input {
     flex-grow: 1;
-    // Must be allowed to shrink within .todo-row above; without min-width: 0
-    // the input's min-content width forces the row — and thus the nested
-    // category card — wider than its container at depth 2/3.
     min-width: 0;
     border: none;
     border-bottom: 1px dashed transparent;
@@ -1171,14 +968,6 @@ body {
     }
 }
 
-// Task whose description is exactly a single link: the title renders as a
-// primary, underlined link (instead of the editable input) and opens the URL
-// in a new tab on click — a "pure link" title (see getLinkOnlyUrl). The box
-// mirrors `.todo-title-input` (flex-grow / padding / font-size) so the row
-// doesn't shift when the two swap.
-// Flex spacer that keeps the row's action buttons right-aligned (exactly as
-// the editable title input does) while the anchor inside stays only as wide as
-// its text — so only the text itself is clickable, not the whole row strip.
 .todo-title-link-wrap {
     flex-grow: 1;
     min-width: 0;
@@ -1220,18 +1009,12 @@ body {
     }
 }
 
-// Task "more" (3-dot) menu that replaced the old copy/delete icon buttons.
-// It reuses the shared `.dropdown` behavior so the app-level click-outside
-// handler closes it, and keeps its own menu a bit more compact than the
-// category menus because task rows are narrower.
 .todo-menu {
     .todo-menu__dropdown {
         min-width: 180px;
     }
 }
 
-// Task description modal. The preview and edit views share one surface so the
-// task can be read, edited, and copied without expanding the task row.
 .task-description-modal-overlay {
     position: fixed;
     inset: 0;
@@ -1370,7 +1153,6 @@ body {
     }
 }
 
-// Dropdowns (accessible via tab triggers)
 .dropdown {
     position: relative;
     display: inline-flex;
@@ -1380,12 +1162,6 @@ body {
         display: block;
     }
 
-    // Open upward (above the trigger) instead of downward when the menu would
-    // otherwise spill past the bottom of the viewport. The `flip-up` flag is
-    // computed by the useDropdownFlip hook while the menu is open; it reverses
-    // the vertical anchoring so the menu grows up from the trigger. This keeps
-    // menus from bottom-of-screen triggers reachable (e.g. inside the desktop
-    // kanban board, which clips overflow vertically).
     &.flip-up .dropdown-menu {
         top: auto;
         bottom: calc(100% + 4px);
@@ -1402,14 +1178,11 @@ body {
     border-radius: $border-radius;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
     min-width: 260px;
-    // Never inherit nowrap/other white-space from ancestors (e.g. the sticky
-    // category header), so menu labels always wrap naturally.
     white-space: normal;
     z-index: 9999999;
     padding: 6px 0;
 
     @media (max-width: 600px) {
-        // Keep the menu within the viewport on narrow screens.
         max-width: calc(100vw - 24px);
     }
 
@@ -1449,7 +1222,7 @@ body {
 }
 
 .icon-btn {
-    border: 0.5px solid $border-color;
+    border: none;
     color: $text-muted;
     user-select: none;
     padding: 8px;
@@ -1465,7 +1238,6 @@ body {
         cursor: not-allowed;
     }
 
-    // Danger variant (e.g. delete) — same element, combined class
     &.danger {
         @media (hover: hover) and (pointer: fine) {
             &:hover:not(:disabled) {
@@ -1475,7 +1247,6 @@ body {
         }
     }
 
-    // Primary variant — same element, combined class
     &.primary {
         @media (hover: hover) and (pointer: fine) {
             &:hover:not(:disabled) {
@@ -1494,7 +1265,6 @@ body {
         }
     }
 
-    // Star variant — turns primary when the item is starred
     &.star-icon-btn {
         &.is-starred {
             background-color: rgba($primary-color, 0.15);
@@ -1502,9 +1272,6 @@ body {
             border-color: rgba($primary-color, 0.5);
         }
 
-        // Only apply hover on real hover-capable pointers (mouse), not touch:
-        // otherwise tapping the star leaves a "sticky" :hover that only clears
-        // after tapping somewhere else on the screen.
         @media (hover: hover) and (pointer: fine) {
             &:hover:not(:disabled) {
                 border-color: $primary-color;
@@ -1514,7 +1281,6 @@ body {
     }
 }
 
-// Reorder List (generic drag-to-reorder)
 .reorder-list {
     display: flex;
     flex-direction: column;
@@ -1528,8 +1294,6 @@ body {
         }
     }
 
-    // Only the drag handle disables native pan/scroll and shows the grab
-    // cursor, so the rest of the row remains scrollable / tappable.
     .reorder-handle {
         cursor: grab;
         touch-action: none;
@@ -1574,7 +1338,6 @@ body {
     min-width: 220px;
 }
 
-// Tab list options (reorder dropdown)
 .tab-options {
     position: relative;
     flex-shrink: 0;
@@ -1610,7 +1373,6 @@ body {
         border: 1px solid $border-color;
         border-radius: $border-radius;
         box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-        // padding: 6px;
         min-width: 240px;
         max-width: 320px;
 
@@ -1651,17 +1413,10 @@ body {
         }
 
         .tab-options-list {
-            // Takes the full available screen height instead of a fixed 520px
-            // box: from the menu's computed top (passed via --tab-menu-top)
-            // down to the bottom of the viewport, reserving space for the
-            // "drag to reorder" header, the optional dev diagnostics footer,
-            // and the screen margins. Content still sizes the menu when short.
             max-height: calc(100vh - var(--tab-menu-top, 0px) - 72px);
             overflow-y: auto;
         }
 
-        // Developer-only footer (shown for the maintainer / dev builds) with
-        // sizing info about the JSON document backing the app.
         .tab-options-menu-stats {
             font-size: 0.7rem;
             color: $text-muted;
@@ -1714,7 +1469,6 @@ body {
     flex-shrink: 0;
 }
 
-// Buttons & CTA styles
 .btn {
     display: inline-flex;
     align-items: center;
@@ -1805,7 +1559,6 @@ body {
     }
 }
 
-// Language switcher — compact header toggle: globe icon + current code badge.
 .language-switcher {
     display: inline-flex;
     align-items: center;
@@ -1834,7 +1587,6 @@ body {
     }
 }
 
-// Modal overlay for sync merge-conflicts
 .modal-overlay {
     position: fixed;
     top: 0;
@@ -1901,11 +1653,6 @@ body {
     }
 }
 
-
-// Modal text input, used by the category-title prompt. A real <input> with
-// maxLength (the browser stops typing AND pasting at the limit) plus a live
-// counter and an explicit hint make the character cap obvious up front, which
-// the native prompt() dialog cannot do.
 .modal-text-input-wrap {
     position: relative;
     display: flex;
@@ -2017,10 +1764,6 @@ body {
     justify-content: flex-end;
 }
 
-// Move-destination picker (the "Move to ..." modal). It has no confirm/cancel
-// row: every destination is a button that performs the move on click, so the
-// list is the whole interaction surface. The current list is labelled and the
-// structure mirrors the document (other lists first-class, then their tree).
 .move-destination-list {
     display: flex;
     flex-direction: column;
@@ -2040,10 +1783,6 @@ body {
         gap: 2px;
         margin-bottom: 6px;
 
-        // List accordion header — the whole row toggles that list's
-        // destinations. Lists default to collapsed so a document with many
-        // categories reads as a compact, scrollable list of list titles; the
-        // count badge previews how many destinations sit inside.
         .move-section-header {
             display: flex;
             align-items: center;
@@ -2171,7 +1910,6 @@ body {
     }
 }
 
-// Subtle close affordance (this modal intentionally has no action buttons).
 .move-modal-close {
     align-self: center;
     background: none;
@@ -2188,7 +1926,6 @@ body {
     }
 }
 
-
 .empty-state {
     text-align: center;
     padding: 20px;
@@ -2199,8 +1936,6 @@ body {
     color: $text-muted;
 }
 
-// Home/landing empty state shown when no lists exist yet. Overrides the base
-// .empty-state card into a warmer centered "hero" with an icon.
 .empty-state-hero {
     display: flex;
     flex-direction: column;
@@ -2217,7 +1952,6 @@ body {
     @media (max-width: 600px) {
         margin: 16px;
     }
-
 
     .empty-state-icon {
         display: flex;
@@ -2246,7 +1980,6 @@ body {
     }
 }
 
-// prefers-reduced-motion media query
 @media (prefers-reduced-motion: reduce) {
     * {
         animation-duration: 0.01ms !important;
@@ -2260,7 +1993,6 @@ body {
     color: $primary-color;
 }
 
-// Debug JSON viewer (shown in the SyncPanel for development users)
 .debug-json-panel {
     width: 100%;
     border: 1px solid $border-color;
@@ -2410,10 +2142,6 @@ body {
     font-size: 0.9rem;
     font-weight: 600;
 
-    // The task title shown instead of a generic "Preview" label. Takes the
-    // header's free width (flex: 1) so justify-content: space-between still
-    // pins the close button right, and truncates long titles with an ellipsis
-    // (full title is available via the title attribute / tooltip).
     .markdown-preview-title {
         flex: 1;
         min-width: 0;
@@ -2423,22 +2151,11 @@ body {
     }
 }
 
-// ============================================================================
-// Global Search — UI-only search and navigate feature.
-// Components live in src/search/ (atomic design); this file only styles them.
-// ============================================================================
-
-// Wraps the header toggle button + the fixed overlay so the toggle stays in the
-// sync-controls flex row while the overlay can cover the entire viewport.
 .global-search {
     display: flex;
     align-items: center;
 }
 
-// Full-screen overlay, portaled to `document.body` (see GlobalSearch.tsx) so it
-// escapes the sticky header's stacking context and is truly on top of everything:
-// above the bottom tab bar (30), task dropdown menus (9999999+), and the modal
-// dialogs (10000000). Nothing else in the app is reachable while searching.
 .global-search__overlay {
     position: fixed;
     top: 0;
@@ -2450,13 +2167,9 @@ body {
     display: flex;
     align-items: flex-start;
     justify-content: center;
-    // "Light padding/margin": the results dropdown never touches the screen
-    // edges, and gets some breathing room from the top.
     padding: max(16px, 3vh) max(12px, 4vw);
 }
 
-// Panel pinned near the top of the overlay; keeps a readable width on wide
-// monitors and clips the results list so only that list scrolls.
 .global-search__panel {
     width: 100%;
     max-width: 760px;
@@ -2475,8 +2188,6 @@ body {
     }
 }
 
-// Full-width search bar — spans the same footprint the sync panel has in the
-// header, with the text input stretching to fill the available space.
 .search-bar {
     display: flex;
     align-items: center;
@@ -2542,10 +2253,6 @@ body {
     }
 }
 
-// Close button — as tall as the search input beside it so the header reads as
-// one cohesive control. `align-self: stretch` makes it match the search bar's
-// row height automatically (the 44px input drives that height), and `min-width`
-// gives it a square, comfortable tap target next to the rounded input.
 .search-bar__close {
     flex-shrink: 0;
     align-self: stretch;
@@ -2554,8 +2261,6 @@ body {
     font-size: 1.2rem;
 }
 
-// Scrollable results dropdown — the panel's only scroll container, so any
-// number of results can be browsed without the search bar leaving the screen.
 .search-results {
     flex: 1;
     min-height: 0;
@@ -2577,7 +2282,6 @@ body {
     font-size: 0.9rem;
 }
 
-// Big clickable result button.
 .search-result-item {
     display: flex;
     align-items: center;

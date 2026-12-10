@@ -8,10 +8,6 @@ export interface SearchInputProps {
   onChange: (value: string) => void;
 }
 
-/**
- * Atom — the text field at the top of the search overlay. Auto-focuses on mount
- * and shows a clear (×) button whenever the user has typed something.
- */
 export const SearchInput = ({ value, placeholder, onChange }: SearchInputProps) => {
   const { t } = useI18n();
   const inputRef = useRef<HTMLInputElement | null>(null);

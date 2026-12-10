@@ -10,22 +10,16 @@
         background-clip: padding-box;
     }
 
-    // Top-level (depth-1) category headers get their own amber tint so they
-    // stand out from the shared glass background. The `.depth-1` class sits on
-    // the parent `.category-card`, not on `.category-header` itself, so the
-    // child selector is required to actually match.
     .category-card.depth-1 > .category-header {
         background-color: rgba(218, 137, 30, 0.189);
     }
 
     .icon-btn {
-        background-color: rgba(30, 41, 59, 0.72);
         -webkit-backdrop-filter: blur(5px) saturate(100%);
         backdrop-filter: blur(5px) saturate(100%);
         background-clip: padding-box;
     }
 
-    // Preserve the selected/starred button treatment over the shared glass tint.
     .icon-btn.star-icon-btn.is-starred {
         background-color: rgba(218, 136, 30, 0.22);
         border-color: rgba(218, 136, 30, 0.55);

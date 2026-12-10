@@ -6,14 +6,6 @@ const MAX_SEARCH_RESULTS = 100;
 
 const toLower = (value: string): string => value.toLowerCase();
 
-/**
- * Searches every list, category, and task (title + description) in the document
- * for a case-insensitive substring of `rawQuery`. Pure and side-effect free —
- * it only reads the document and never mutates it.
- *
- * Results keep document order and are deduped by entity id (ids are globally
- * unique across the whole document). Capped at MAX_SEARCH_RESULTS.
- */
 export const searchDocument = (document: AppDocument | null, rawQuery: string): SearchResult[] => {
   const query = rawQuery.trim().toLowerCase();
   if (!document || !query) return [];
