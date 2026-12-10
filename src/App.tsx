@@ -1,10 +1,10 @@
 import { type ChangeEvent, type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Category as CategoryComponent, EmptyState, Icon, Modal, MoveModal, ReorderList, SaveLinkModal, StarredList, Toast, TodoItem, type ToastSeverity } from './components';
+import { Category as CategoryComponent, EmptyState, Icon, ListEditorFields, Modal, MoveModal, ReorderList, SaveLinkModal, StarredList, Toast, TodoItem, type ToastSeverity } from './components';
 import { useDocument, type UseDocumentReturn } from './hooks/useDocument';
 import { useHorizontalSwipe, useIsMobileDevice, useTextPrompt } from './hooks';
 import { useKeyboardShortcuts } from './keyboard';
 import { DriveSyncProvider, useDriveSync } from './sync/DriveSyncContext';
-import { MAX_DEPTH, STARRED_LIST_ID, type AppDocument, type Category, type TodoItemType, type TodoList } from './types';
+import { DEFAULT_LIST_COLOR, MAX_DEPTH, STARRED_LIST_ID, type AppDocument, type Category, type ListColor, type TodoItemType, type TodoList } from './types';
 import type { ModalConfig } from './components/types/todoItem.types';
 import {
   clampCategoryTitle,
@@ -15,7 +15,6 @@ import {
   deleteCheckedTodoItems,
   deleteTodoItem,
   findCategoryById,
-  MAX_LIST_TITLE_LENGTH,
   updateCategoriesRecursive,
   updateTodoItems,
 } from './utils/categoryUtils';
@@ -172,6 +171,8 @@ const AppContent = ({ document }: AppContentProps) => {
     | { kind: 'add' }
     | { kind: 'rename'; list: TodoList };
   const [listPrompt, setListPrompt] = useState<ListPromptState | null>(null);
+  const [listTitle, setListTitle] = useState('');
+  const [listColor, setListColor] = useState<ListColor>(DEFAULT_LIST_COLOR);
 
   const [moveEntity, setMoveEntity] = useState<MoveEntity | null>(null);
   const [saveLinkState, setSaveLinkState] = useState<{
@@ -384,15 +385,18 @@ const AppContent = ({ document }: AppContentProps) => {
 
   const handleAddList = () => {
     if (!doc) return;
+    setListTitle('');
+    setListColor(DEFAULT_LIST_COLOR);
     setListPrompt({ kind: 'add' });
   };
 
-  const confirmAddList = (rawTitle: string) => {
+  const confirmAddList = (rawTitle: string, color: ListColor) => {
     if (!doc) return;
 
     const newList: TodoList = {
       id: generateUUID(),
       title: clampListTitle(rawTitle),
+      color,
       categories: [],
     };
 
@@ -439,15 +443,19 @@ const AppContent = ({ document }: AppContentProps) => {
     if (!target) return;
 
     setTabMenuOpen(false);
+    setListTitle(target.title);
+    setListColor(target.color ?? DEFAULT_LIST_COLOR);
     setListPrompt({ kind: 'rename', list: target });
   };
 
-  const confirmRenameList = (listId: string, rawTitle: string) => {
+  const confirmRenameList = (listId: string, rawTitle: string, color: ListColor) => {
     if (!doc) return;
     updateDocument({
       ...doc,
       lists: doc.lists.map((list) =>
-        list.id === listId ? { ...list, title: clampListTitle(rawTitle) } : list
+        list.id === listId
+          ? { ...list, title: clampListTitle(rawTitle), color }
+          : list
       ),
     });
   };
@@ -966,21 +974,6 @@ const AppContent = ({ document }: AppContentProps) => {
     onClose: () => setCategoryPrompt(null),
   });
 
-  const listTitlePrompt = useTextPrompt({
-    isOpen: listPrompt !== null,
-    initialValue: listPrompt?.kind === 'rename' ? listPrompt.list.title : '',
-    placeholder: t('prompt.listTitle'),
-    maxLength: MAX_LIST_TITLE_LENGTH,
-    onConfirm: (value) => {
-      if (listPrompt?.kind === 'rename') {
-        confirmRenameList(listPrompt.list.id, value);
-      } else {
-        confirmAddList(value);
-      }
-    },
-    onClose: () => setListPrompt(null),
-  });
-
   useLayoutEffect(() => {
     if (!tabMenuOpen) return;
     const button = tabOptionsRef.current;
@@ -1098,8 +1091,11 @@ const AppContent = ({ document }: AppContentProps) => {
             key={activeListId}
             className={`list-wrapper${slideFrom === 'left' ? ' slide-from-left' : ''}`}
           >
-            <div className="list-header-row">
-              <span className="list-title">{activeList.title}</span>
+             <div className="list-header-row">
+               <div className="list-title-group">
+                 <span className={`list-color-dot list-color-dot--${activeList.color}`} aria-hidden="true" />
+                 <span className="list-title">{activeList.title}</span>
+               </div>
               <button className="btn btn-outline" onClick={handleAddRootCategory} type="button">
                 <Icon name="ri-add-line" />{t('app.addCategory')}
               </button>
@@ -1146,7 +1142,11 @@ const AppContent = ({ document }: AppContentProps) => {
               onClick={() => handleTabClick(list.id)}
               type="button"
             >
-              {list.title}
+              <span className="mobile-tab-title">{list.title}</span>
+              <span
+                className={`mobile-tab-color-dot list-color-dot--${list.color}`}
+                aria-hidden="true"
+              />
             </button>
           ))}
 
@@ -1228,6 +1228,10 @@ const AppContent = ({ document }: AppContentProps) => {
                           type="button"
                           title={t('app.goToList', { title: list.title })}
                         >
+                          <span
+                            className={`list-option-title-dot list-color-dot--${list.color}`}
+                            aria-hidden="true"
+                          />
                           {list.title}
                         </button>
                         {list.id === activeListId && (
@@ -1318,10 +1322,22 @@ const AppContent = ({ document }: AppContentProps) => {
         message=""
         type="info"
         confirmLabel={t('common.save')}
-        onConfirm={listTitlePrompt.onPrimary}
-        confirmDisabled={!listTitlePrompt.canConfirm}
+        onConfirm={() => {
+          const trimmedTitle = listTitle.trim();
+          if (listPrompt?.kind === 'rename') {
+            confirmRenameList(listPrompt.list.id, trimmedTitle, listColor);
+          } else {
+            confirmAddList(trimmedTitle, listColor);
+          }
+        }}
+        confirmDisabled={!listTitle.trim()}
       >
-        {listTitlePrompt.renderField()}
+        <ListEditorFields
+          title={listTitle}
+          color={listColor}
+          onTitleChange={setListTitle}
+          onColorChange={setListColor}
+        />
       </Modal>
 
       {saveLinkState && (

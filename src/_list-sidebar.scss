@@ -1,5 +1,5 @@
 @mixin styles($background, $surface, $text, $muted, $border, $accent, $focus) {
-    $sidebar-width: clamp(200px, 22vw, 260px);
+    $sidebar-width: clamp(200px, 22vw, 250px);
     $spacing: 12px;
     $radius: 8px;
 

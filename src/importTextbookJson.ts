@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LIST_COLOR,
   MAX_DEPTH,
   type Category,
   type TodoItemType,
@@ -139,6 +140,7 @@ export const createImportedList = (
   const list: TodoList = {
     id: generateUUID(),
     title: clampListTitle(createImportName(importedAt)),
+    color: DEFAULT_LIST_COLOR,
     categories,
   };
   return { list, taskCount, skippedDuplicates };

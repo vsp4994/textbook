@@ -160,6 +160,7 @@ const mergeTodoList: MergeEntity<TodoList> = (
 ) => ({
   id: local.id,
   title: chooseValue(base?.title, local.title, remote.title, hasBase, preferLocal),
+  color: chooseValue(base?.color, local.color, remote.color, hasBase, preferLocal),
   categories: mergeById(
     base?.categories,
     local.categories,

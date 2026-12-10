@@ -294,9 +294,27 @@ body {
     user-select: none;
     flex-shrink: 0;
 
+    .mobile-tab-color-dot {
+        display: none;
+    }
+
     @media (max-width: 600px) {
         padding: 6px 10px;
         font-size: 0.8rem;
+
+        &.mobile-list-tab {
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
+        }
+
+        &.mobile-list-tab .mobile-tab-color-dot {
+            display: block;
+            width: 9px;
+            height: 9px;
+            flex: 0 0 9px;
+            border-radius: 50%;
+        }
     }
 
     &.active {
@@ -379,7 +397,38 @@ body {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin: 16px 16px 16px 0;
+    margin:0;
+}
+
+.list-title-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.list-color-dot {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    flex: 0 0 12px;
+    border-radius: 50%;
+}
+
+.list-color-dot--red { background-color: #ef4444; }
+.list-color-dot--green { background-color: #22c55e; }
+.list-color-dot--blue { background-color: #3b82f6; }
+.list-color-dot--yellow { background-color: #eab308; }
+.list-color-dot--orange { background-color: #f97316; }
+.list-color-dot--violet { background-color: #8b5cf6; }
+.list-color-dot--gray { background-color: #94a3b8; }
+
+.list-option-title-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
 }
 
 .list-title {
@@ -389,6 +438,60 @@ body {
     text-align: left;
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+.list-editor-fields {
+    width: 100%;
+}
+
+.list-editor-color-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    margin-top: 12px;
+
+    label {
+        flex: 0 0 auto;
+        color: $text-muted;
+        text-align: left;
+    }
+
+    .list-editor-color-control {
+        display: flex;
+        align-items: center;
+        flex: 1;
+        min-width: 0;
+        gap: 8px;
+        position: relative;
+    }
+
+    .list-editor-color-control .list-color-dot {
+        width: 13px;
+        height: 13px;
+        flex-basis: 13px;
+    }
+
+    select {
+        appearance: none;
+        flex: 1;
+        min-width: 0;
+        padding: 8px 36px 8px 10px;
+        border: 1px solid $border-color;
+        border-radius: $border-radius;
+        background: $bg-color;
+        color: $text-color;
+        font: inherit;
+    }
+
+    .list-editor-color-control::after {
+        position: absolute;
+        right: 12px;
+        color: $text-muted;
+        content: '⌄';
+        pointer-events: none;
+    }
 }
 
 .starred-wrapper {

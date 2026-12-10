@@ -1,4 +1,12 @@
-import type { AppDocument, Category, SyncMetadata, TodoItemType, TodoList } from '../types';
+import {
+  DEFAULT_LIST_COLOR,
+  type AppDocument,
+  type Category,
+  type ListColor,
+  type SyncMetadata,
+  type TodoItemType,
+  type TodoList,
+} from '../types';
 import { migrateCategories } from './categoryUtils';
 import { generateUUID } from './uuid';
 
@@ -42,6 +50,15 @@ const isTodoList = (value: unknown): value is TodoList => {
   return Array.isArray(value.categories) && value.categories.every(isCategory);
 };
 
+const isListColor = (value: unknown): value is ListColor =>
+  value === 'red' ||
+  value === 'green' ||
+  value === 'blue' ||
+  value === 'yellow' ||
+  value === 'orange' ||
+  value === 'violet' ||
+  value === 'gray';
+
 export const isAppDocument = (value: unknown): value is AppDocument => {
   if (!isRecord(value)) return false;
   if (typeof value.documentId !== 'string' || typeof value.updatedAt !== 'string') return false;
@@ -55,6 +72,7 @@ export const migrateDocument = (document: AppDocument): AppDocument => ({
   activeListId: document.activeListId ?? '',
   lists: document.lists.map((list) => ({
     ...list,
+    color: isListColor(list.color) ? list.color : DEFAULT_LIST_COLOR,
     categories: migrateCategories(list.categories),
   })),
   syncMetadata: {

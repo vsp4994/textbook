@@ -1,4 +1,5 @@
 export { Icon } from './Icon';
+export { ListEditorFields } from './ListEditorFields';
 export { Modal } from './Modal';
 export { MoveModal } from './MoveModal';
 export type { MoveModalProps } from './MoveModal';

@@ -65,6 +65,7 @@ export const ListSidebar = ({
             onClick={() => onSelectList(list.id)}
             title={list.title}
           >
+            <span className={`list-color-dot list-color-dot--${list.color}`} aria-hidden="true" />
             <span className="list-sidebar__title">{list.title}</span>
             {list.id === activeListId && <span aria-hidden="true">›</span>}
           </button>

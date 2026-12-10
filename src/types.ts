@@ -20,8 +20,13 @@ export interface Category {
 export interface TodoList {
   id: string;
   title: string;
+  color: ListColor;
   categories: Category[];
 }
+
+export type ListColor = 'red' | 'green' | 'blue' | 'yellow' | 'orange' | 'violet' | 'gray';
+
+export const DEFAULT_LIST_COLOR: ListColor = 'gray';
 
 export interface SyncMetadata {
   lastSyncedAt: string | null;
