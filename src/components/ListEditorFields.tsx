@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useI18n, type TranslationKey } from '../i18n';
 import type { ListColor } from '../types';
 import { MAX_LIST_TITLE_LENGTH } from '../utils/categoryUtils';
+import { Icon } from './Icon';
 
 interface ListEditorFieldsProps {
   title: string;
@@ -77,6 +78,7 @@ export const ListEditorFields = ({
               </option>
             ))}
           </select>
+          <Icon name="ri-arrow-down-s-line" className="list-editor-color-chevron" />
         </div>
       </div>
       <p className="modal-text-input-hint">

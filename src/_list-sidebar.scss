@@ -1,3 +1,5 @@
+@use './theme' as *;
+
 @mixin styles($background, $surface, $text, $muted, $border, $accent, $focus) {
     $sidebar-width: clamp(200px, 22vw, 250px);
     $spacing: 12px;
@@ -67,6 +69,12 @@
             overscroll-behavior: contain;
             padding: 4px $spacing $spacing;
             scrollbar-width: thin;
+        }
+
+        .list-sidebar__version {
+            margin-top: auto;
+            padding: $spacing;
+            text-align: left;
         }
 
         .list-sidebar__item {

@@ -8,6 +8,7 @@ import { useDropdownFlip } from '../../hooks';
 import { useI18n } from '../../i18n';
 import { createPortal } from 'react-dom';
 import { Modal } from '../Modal';
+import { getExternalLinkHref } from '../../utils/sharedLink';
 
 const getLinkOnlyUrl = (description: string): string | null => {
   const trimmed = description.trim();
@@ -187,6 +188,13 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   };
 
   const descriptionLinkUrl = getLinkOnlyUrl(item.description);
+
+  const externalLinkHref = descriptionLinkUrl
+    ? getExternalLinkHref(descriptionLinkUrl)
+    : '';
+
+  const isChromeIntent = externalLinkHref.startsWith('intent:');
+
   const showLinkTitle = Boolean(
     descriptionLinkUrl && !descriptionModalOpen && !titleEditing && item.title.trim()
   );
@@ -198,10 +206,19 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     onUpdateTodo(item.id, () => ({ description: e.target.value }));
   };
 
-  const handleLinkedTaskClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const handleLinkedTaskClick = (
+    e: React.MouseEvent<HTMLDivElement>
+  ) => {
     if (!descriptionLinkUrl) return;
+
     e.stopPropagation();
-    window.open(descriptionLinkUrl, '_blank', 'noopener,noreferrer');
+
+    if (isChromeIntent) {
+      window.location.assign(externalLinkHref);
+      return;
+    }
+
+    window.open(externalLinkHref, '_blank', 'noopener,noreferrer');
   };
 
   const openDescriptionModal = (
@@ -264,6 +281,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
 
   const handleDescriptionCopyClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    if (!hasDescription) return;
     const text = item.description || '';
     if (!text) return;
 
@@ -286,6 +304,18 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     onDeleteTodo(item.id);
   };
 
+  const descriptionCopyButton = (
+    <button
+      type="button"
+      className="btn btn-secondary"
+      onClick={handleDescriptionCopyClick}
+      disabled={!hasDescription}
+    >
+      <Icon name={descriptionCopied ? 'ri-check-line' : 'ri-file-copy-line'} />
+      {descriptionCopied ? t('common.copied') : t('task.copyDescription')}
+    </button>
+  );
+
   return (
     <div
       key={item.id}
@@ -307,8 +337,8 @@ export const TodoItem: React.FC<TodoItemProps> = ({
             <div className="todo-title-link-wrap">
               <a
                 className={`todo-title-link${item.completed ? ' completed' : ''}`}
-                href={descriptionLinkUrl ?? '#'}
-                target="_blank"
+                href={externalLinkHref || '#'}
+                target={isChromeIntent ? '_self' : '_blank'}
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 title={t('task.openLinkTitle', { url: descriptionLinkUrl ?? '' })}
@@ -453,7 +483,10 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                   placeholder={titlePlaceholder}
                   onChange={handleTitleChange}
                 />
-                <label htmlFor={`task-description-${item.id}`}>{t('task.descriptionLabel')}</label>
+                <div className="task-description-modal__description-header">
+                  <label htmlFor={`task-description-${item.id}`}>{t('task.descriptionLabel')}</label>
+                  {descriptionCopyButton}
+                </div>
                 <textarea
                   id={`task-description-${item.id}`}
                   value={item.description}
@@ -462,11 +495,29 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                 />
               </div>
             ) : (
-              <div className="task-description-modal__preview">
-                <ReactMarkdown remarkPlugins={[remarkBreaks, remarkGfm]}>
-                  {item.description || t('task.nothingToPreview')}
-                </ReactMarkdown>
-              </div>
+              <>
+                <div className="task-description-modal__description-header">
+                  <span>{t('task.descriptionLabel')}</span>
+                  {descriptionCopyButton}
+                </div>
+                <div className="task-description-modal__preview">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkBreaks, remarkGfm]}
+                    components={{
+                      a: ({ href, children, title }) => (
+                        <a
+                          href={href ? getExternalLinkHref(href) : undefined}
+                          title={title}
+                        >
+                          {children}
+                        </a>
+                      ),
+                    }}
+                  >
+                    {item.description || t('task.nothingToPreview')}
+                  </ReactMarkdown>
+                </div>
+              </>
             )}
 
             <div className="task-description-modal__actions">
@@ -475,6 +526,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                   type="button"
                   className={`btn ${descriptionModalView === 'preview' ? 'btn-primary' : 'btn-secondary'}`}
                   onClick={() => setDescriptionModalView('preview')}
+                  disabled={!hasDescription}
                 >
                   {t('task.preview')}
                 </button>
@@ -488,12 +540,10 @@ export const TodoItem: React.FC<TodoItemProps> = ({
               </div>
               <button
                 type="button"
-                className="btn btn-secondary task-description-modal__copy"
-                onClick={handleDescriptionCopyClick}
-                disabled={!hasDescription}
+                className="btn btn-secondary"
+                onClick={() => setDescriptionModalOpen(false)}
               >
-                <Icon name={descriptionCopied ? 'ri-check-line' : 'ri-file-copy-line'} />
-                {descriptionCopied ? t('common.copied') : t('task.copyContent')}
+                {t('common.close')}
               </button>
             </div>
           </div>

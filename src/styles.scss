@@ -1,16 +1,19 @@
 @use './list-sidebar';
+@use './theme' as *;
 
-$primary-color: #da881e;
-$primary-hover: #dc9639;
-$bg-color: #0f172a;
-$card-bg: #1e293b;
-$text-color: #e2e8f0;
-$text-muted: #94a3b8;
-$border-color: #334155;
-$success-color: #34d399;
-$danger-color: #ff5050;
-$warning-color: #fbbf24;
-$focus-color: #60a5fa;
+@include palettes;
+
+$primary-color: var(--primary);
+$primary-hover: var(--primary-hover);
+$bg-color: var(--background);
+$card-bg: var(--surface);
+$text-color: var(--foreground);
+$text-muted: var(--muted);
+$border-color: var(--border-color);
+$success-color: var(--success);
+$danger-color: var(--danger);
+$warning-color: var(--warning);
+$focus-color: var(--focus);
 
 $border-radius: 6px;
 $transition-speed: 0.2s;
@@ -22,14 +25,15 @@ $transition-speed: 0.2s;
 
 .category-header,
 .icon-btn {
-    background: rgba(15, 23, 42, 0.42);
+    background: red;
+    // background: rgba(rgb(var(--glass)), 0.42);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     color: $text-muted;
     position: relative;
     isolation: isolate;
 
     @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-        background: rgba(15, 23, 42, 0.38);
+        background: rgba(rgb(var(--glass)), 0.38);
         backdrop-filter: blur(10px) saturate(140%);
         -webkit-backdrop-filter: blur(10px) saturate(140%);
     }
@@ -39,7 +43,7 @@ $transition-speed: 0.2s;
 
     .category-header,
     .icon-btn {
-        background: rgba(15, 23, 42, 0.8);
+        background: red;
     }
 }
 
@@ -485,11 +489,11 @@ body {
         font: inherit;
     }
 
-    .list-editor-color-control::after {
+    .list-editor-color-chevron {
         position: absolute;
         right: 12px;
         color: $text-muted;
-        content: '⌄';
+        font-size: 1.1rem;
         pointer-events: none;
     }
 }
@@ -963,18 +967,19 @@ body {
         content: '';
         width: 7px;
         height: 3px;
-        border-left: 1px solid $success-color;
-        border-bottom: 1px solid $success-color;
-        transform: rotate(-45deg) scale(0);
+        border-left: 2px solid var(--checkbox-checkmark);
+        border-bottom: 2px solid var(--checkbox-checkmark);
+        // The bottom-heavy border tick needs a small optical centering offset.
+        transform: translateY(-1px) rotate(-45deg) scale(0);
         transition: transform $transition-speed ease-in-out;
     }
 
     &:checked {
-        border-color: rgb(40, 72, 40);
-        background-color: rgb(40, 72, 40);
+        border-color: var(--checkbox-checked-border);
+        background-color: var(--checkbox-checked-background);
 
         &::before {
-            transform: rotate(-45deg) scale(0.8);
+            transform: translateY(-1px) rotate(-45deg) scale(1);
         }
     }
 
@@ -1251,8 +1256,23 @@ body {
         }
     }
 
-    &__copy {
-        width: 100%;
+    &__description-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        color: $text-muted;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+
+    &__description-header .btn:disabled,
+    &__view-actions .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        background-color: transparent;
+        border-color: $border-color;
+        color: $text-muted;
     }
 }
 
@@ -1592,10 +1612,11 @@ body {
 
     &.btn-primary {
         background-color: $primary-hover;
-        color: white;
+        color: var(--button-text);
 
         &:hover {
             background-color: $primary-color;
+            color: var(--button-hover-text);
         }
     }
 
@@ -2100,7 +2121,7 @@ body {
     width: 100%;
     border: 1px solid $border-color;
     border-radius: $border-radius;
-    background-color: rgba(0, 0, 0, 0.25);
+    background-color: var(--code-panel);
     padding: 10px;
     overflow: auto;
     max-height: 50vh;
@@ -2167,7 +2188,7 @@ body {
                 }
 
                 .json-bracket {
-                    color: #9cdcfe;
+                    color: var(--syntax-label);
                 }
 
                 .json-ellipsis {
@@ -2186,7 +2207,7 @@ body {
         }
 
         .json-label {
-            color: #9cdcfe;
+            color: var(--syntax-label);
         }
 
         .json-children {
@@ -2197,15 +2218,15 @@ body {
     }
 
     .json-string {
-        color: #ce9178;
+        color: var(--syntax-string);
     }
 
     .json-number {
-        color: #b5cea8;
+        color: var(--syntax-number);
     }
 
     .json-boolean {
-        color: #569cd6;
+        color: var(--syntax-boolean);
     }
 
     .json-null {

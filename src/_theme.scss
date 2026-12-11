@@ -1,0 +1,76 @@
+@use 'sass:color';
+@use 'sass:list';
+@use 'sass:meta';
+@use 'sass:string';
+
+// Preserve existing translucent SCSS surfaces while allowing runtime theme colors.
+@function rgba($channels...) {
+    $first: list.nth($channels, 1);
+    @if list.length($channels) == 2 {
+        $opacity: list.nth($channels, 2);
+        @if meta.type-of($first) == 'color' {
+            @return color.change($first, $alpha: $opacity);
+        }
+        @return color-mix(in srgb, #{$first} #{$opacity * 100%}, transparent);
+    }
+    @return string.unquote('rgba(#{$channels})');
+}
+
+@mixin palettes {
+    :root {
+        color-scheme: dark;
+        --primary: #da881e;
+        --primary-hover: #dc9639;
+        --background: #0f172a;
+        --surface: #1e293b;
+        --foreground: #e2e8f0;
+        --muted: #94a3b8;
+        --border-color: #334155;
+        --success: #34d399;
+        --checkbox-checked-background: #284828;
+        --checkbox-checked-border: #284828;
+        --checkbox-checkmark: #34d399;
+        --danger: #ff5050;
+        --warning: #fbbf24;
+        --focus: #60a5fa;
+        --glass: 15, 23, 42;
+        --button-text: #18120a;
+        --button-hover-text: #18120a;
+        --syntax-label: #9cdcfe;
+        --syntax-string: #ce9178;
+        --syntax-number: #b5cea8;
+        --syntax-boolean: #569cd6;
+        --code-panel: rgba(0, 0, 0, 0.25);
+        --text: var(--foreground);
+        --text-h: var(--foreground);
+        --bg: var(--background);
+        --border: var(--border-color);
+        --code-bg: var(--surface);
+        --accent: var(--primary);
+    }
+
+    :root[data-theme='light'] {
+        color-scheme: light;
+        --primary: #965706;
+        --primary-hover: #da881e;
+        --background: #faf7f2;
+        --surface: #ffffff;
+        --foreground: #29251f;
+        --muted: #70665a;
+        --border-color: #ded6ca;
+        --success: #147852;
+        --checkbox-checked-background: #dcfce7;
+        --checkbox-checked-border: #15803d;
+        --checkbox-checkmark: #166534;
+        --danger: #c52e32;
+        --warning: #895b00;
+        --focus: #245caa;
+        --glass: 250, 247, 242;
+        --button-hover-text: #ffffff;
+        --syntax-label: #245c86;
+        --syntax-string: #91492b;
+        --syntax-number: #41682f;
+        --syntax-boolean: #245caa;
+        --code-panel: #f3efe8;
+    }
+}

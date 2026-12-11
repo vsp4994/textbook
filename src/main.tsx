@@ -1,9 +1,12 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
 import App from './App.tsx'
+import { ThemeProvider } from './theme/ThemeContext';
+import './index.css'
 import './styles.scss';
 import './mobile-glass.scss';
+import './_theme-controls.scss';
+import './_search-floating.scss';
 import 'remixicon/fonts/remixicon.css';
 
 const rootElement = document.getElementById('root');
@@ -13,6 +16,8 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <ThemeProvider>
+      <App />
+    </ThemeProvider>
   </StrictMode>,
 );

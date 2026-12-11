@@ -4,11 +4,13 @@ import { GlobalSearch, type SearchResult } from '../search';
 import { useDriveSync } from '../sync/DriveSyncContext';
 import { LanguageSwitcher, localizeErrorMessage, useI18n, type TranslationKey } from '../i18n';
 import type { AppDocument, SyncStatus } from '../types';
+import { ThemeToggle } from './ThemeToggle';
 
 interface SyncPanelProps {
   document: AppDocument | null;
   isDbAvailable: boolean;
   onSearchNavigate: (result: SearchResult) => void;
+  mobileSearchContainer: HTMLElement | null;
 }
 
 const STATUS_LABEL_KEYS: Record<SyncStatus, TranslationKey> = {
@@ -31,7 +33,7 @@ const STATUS_CLASS_NAMES = {
   error: 'state-sync-failed',
 } as const;
 
-export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPanelProps) => {
+export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSearchContainer }: SyncPanelProps) => {
   const { t } = useI18n();
   const {
     status,
@@ -70,9 +72,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
   return (
     <div className="sync-panel">
       <div className="sync-status" aria-live="polite">
-        <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
-          v{__APP_VERSION__}
-        </span>
+        <img className="app-brand-icon" src={`${import.meta.env.BASE_URL}app-icon-192.png`} alt="TextBook" width="32" height="32" />
         <span className={`status-badge ${STATUS_CLASS_NAMES[status]}`}>{t(STATUS_LABEL_KEYS[status])}</span>
 
         {document?.syncMetadata.lastSyncedAt && (
@@ -96,7 +96,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
           </button>
         )}
 
-        <GlobalSearch document={document} onNavigate={onSearchNavigate} />
+        <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
 
         <LanguageSwitcher />
 
@@ -146,6 +146,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate }: SyncPan
             <Icon name="ri-logout-box-line" />
           </button>
         )}
+        <ThemeToggle className="theme-toggle--web" />
       </div>
 
       {errorMessage && <div className="db-alert">{localizeErrorMessage(t, errorMessage)}</div>}

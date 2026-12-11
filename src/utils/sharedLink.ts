@@ -100,3 +100,27 @@ export const readSharedLinkPayload = (search: string): SharedLinkPayload | null 
     title: (parameters.get('shared_title') ?? '').trim(),
   };
 };
+
+export const getExternalLinkHref = (rawUrl: string): string => {
+  if (!/Android/i.test(navigator.userAgent)) return rawUrl;
+
+  try {
+    const url = new URL(rawUrl);
+
+    if (
+      !isSupportedProtocol(url) ||
+      !INSTAGRAM_HOSTNAMES.has(url.hostname)
+    ) {
+      return rawUrl;
+    }
+
+    return (
+      `intent://${url.host}${url.pathname}${url.search}` +
+      `#Intent;scheme=${url.protocol.slice(0, -1)};` +
+      `package=com.android.chrome;` +
+      `S.browser_fallback_url=${encodeURIComponent(url.href)};end`
+    );
+  } catch {
+    return rawUrl;
+  }
+};

@@ -1,0 +1,52 @@
+$button-size: 52px;
+$button-margin: 16px;
+$button-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+
+@media (max-width: 600px) {
+    .app-header .global-search {
+        display: none;
+    }
+
+    .tab-navigation {
+        // The tabs scroll within .tab-list; allow the floating action above it.
+        overflow: visible;
+    }
+
+    .btn.search-floating-button {
+        position: absolute;
+        right: max(#{$button-margin}, env(safe-area-inset-right));
+        bottom: calc(100% + #{$button-margin});
+        width: $button-size;
+        height: $button-size;
+        padding: 0;
+        border-radius: 50%;
+        border-color: var(--primary);
+        background-color: var(--surface);
+        color: var(--primary);
+        box-shadow: $button-shadow;
+        font-size: 1.4rem;
+
+        .search-toggle-label {
+            display: none;
+        }
+
+        &:hover {
+            background-color: var(--background);
+            border-color: var(--primary);
+        }
+
+        &:active {
+            background-color: color-mix(in srgb, var(--primary) 16%, var(--surface));
+        }
+
+        &:focus-visible {
+            outline: 3px solid var(--focus);
+            outline-offset: 3px;
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+}

@@ -30,6 +30,7 @@ import {
 import { generateUUID } from './utils/uuid';
 import { SyncPanel } from './components/SyncPanel';
 import { ListSidebar } from './components/ListSidebar';
+import { ThemeToggle } from './components/ThemeToggle';
 import type { SearchNavigationTarget, SearchResult } from './search';
 import { createImportedList } from './importTextbookJson';
 import { buildLinkDestinationSections } from './utils/linkDestinations';
@@ -118,6 +119,7 @@ const AppContent = ({ document }: AppContentProps) => {
   } = document;
 
   const [focusInputId, setFocusInputId] = useState<string | null>(null);
+  const [mobileSearchContainer, setMobileSearchContainer] = useState<HTMLElement | null>(null);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [modalConfig, setModalConfig] = useState<ModalConfig>({
     isOpen: false,
@@ -1009,6 +1011,8 @@ const AppContent = ({ document }: AppContentProps) => {
   const isMobileDevice = useIsMobileDevice();
   const openAdjacentList = (direction: -1 | 1) => {
     if (!doc || doc.lists.length === 0) return;
+    const hasOpenDialog = globalThis.document.querySelector('[role="dialog"], dialog[open], .modal-overlay') !== null;
+    if (hasOpenDialog) return;
     const navIds = [STARRED_LIST_ID, ...doc.lists.map((list) => list.id)];
     const targetId = navIds[navIds.indexOf(activeListId) + direction];
     if (targetId === undefined) return;
@@ -1035,12 +1039,18 @@ const AppContent = ({ document }: AppContentProps) => {
 
   useKeyboardShortcuts({
     handlers: {
+      'navigation.openStarred': () => {
+        const hasOpenDialog = globalThis.document.querySelector('[role="dialog"], dialog[open], .modal-overlay') !== null;
+        if (!hasOpenDialog) handleStarredClick();
+      },
       'navigation.nextList': () => openAdjacentList(1),
       'navigation.previousList': () => openAdjacentList(-1),
     },
+    // Keep hardware-keyboard navigation available on touch devices and while
+    // task inputs are focused; device detection only controls swipe gestures.
+    ignoreEditableTargets: false,
     enabled:
       !isLoading &&
-      !isMobileDevice &&
       hasLists &&
       !modalConfig.isOpen &&
       !tabMenuOpen &&
@@ -1066,6 +1076,7 @@ const AppContent = ({ document }: AppContentProps) => {
           document={doc}
           isDbAvailable={isDbAvailable}
           onSearchNavigate={handleSearchNavigate}
+          mobileSearchContainer={mobileSearchContainer}
         />
       </nav>
 
@@ -1118,7 +1129,7 @@ const AppContent = ({ document }: AppContentProps) => {
         )}
       </main>
 
-      <footer className="tab-navigation">
+      <footer ref={setMobileSearchContainer} className="tab-navigation">
         {hasLists && (
           <button
             className={`tab-item starred-tab ${starredView ? 'active' : ''}`}
@@ -1175,8 +1186,7 @@ const AppContent = ({ document }: AppContentProps) => {
           )}
         </div>
 
-        {hasLists && (
-          <div className="tab-options">
+        <div className="tab-options">
             <button
               ref={tabOptionsRef}
               className="tab-options-button"
@@ -1272,10 +1282,15 @@ const AppContent = ({ document }: AppContentProps) => {
                     })}
                   </div>
                 )}
+                <div className="tab-options-theme">
+                  <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
+                    v{__APP_VERSION__}
+                  </span>
+                  <ThemeToggle showLabel onSelect={() => setTabMenuOpen(false)} />
+                </div>
               </div>
             )}
           </div>
-        )}
       </footer>
 
       {toast && (

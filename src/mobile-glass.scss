@@ -1,10 +1,10 @@
 // Mobile Chrome can render `backdrop-filter` as a no-op when the element's
 // own background is fully transparent. Give the glass surfaces a translucent
-// dark tint first; the tint also remains as a graceful fallback when blur is
+// theme-aware tint first; the tint also remains as a graceful fallback when blur is
 // unavailable or disabled by the browser.
 @media (max-width: 600px) {
     .category-header {
-        background-color: rgba(15, 23, 42, 0.618);
+        background-color: rgba(var(--glass), 0.618);
         -webkit-backdrop-filter: blur(5px) saturate(120%);
         backdrop-filter: blur(5px) saturate(120%);
         background-clip: padding-box;
