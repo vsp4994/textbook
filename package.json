@@ -1,7 +1,7 @@
 {
   "name": "textbook",
   "private": true,
-  "version": "2026.50.2",
+  "version": "2026.50.3",
   "type": "module",
   "scripts": {
     "dev": "vite",
