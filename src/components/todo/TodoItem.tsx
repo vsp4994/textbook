@@ -8,7 +8,6 @@ import { useDropdownFlip } from '../../hooks';
 import { useI18n } from '../../i18n';
 import { createPortal } from 'react-dom';
 import { Modal } from '../Modal';
-import { getExternalLinkHref } from '../../utils/sharedLink';
 
 const getLinkOnlyUrl = (description: string): string | null => {
   const trimmed = description.trim();
@@ -189,12 +188,6 @@ export const TodoItem: React.FC<TodoItemProps> = ({
 
   const descriptionLinkUrl = getLinkOnlyUrl(item.description);
 
-  const externalLinkHref = descriptionLinkUrl
-    ? getExternalLinkHref(descriptionLinkUrl)
-    : '';
-
-  const isChromeIntent = externalLinkHref.startsWith('intent:');
-
   const showLinkTitle = Boolean(
     descriptionLinkUrl && !descriptionModalOpen && !titleEditing && item.title.trim()
   );
@@ -212,13 +205,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
     if (!descriptionLinkUrl) return;
 
     e.stopPropagation();
-
-    if (isChromeIntent) {
-      window.location.assign(externalLinkHref);
-      return;
-    }
-
-    window.open(externalLinkHref, '_blank', 'noopener,noreferrer');
+    window.open(descriptionLinkUrl, '_blank', 'noopener,noreferrer');
   };
 
   const openDescriptionModal = (
@@ -337,8 +324,8 @@ export const TodoItem: React.FC<TodoItemProps> = ({
             <div className="todo-title-link-wrap">
               <a
                 className={`todo-title-link${item.completed ? ' completed' : ''}`}
-                href={externalLinkHref || '#'}
-                target={isChromeIntent ? '_self' : '_blank'}
+                href={descriptionLinkUrl ?? '#'}
+                target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 title={t('task.openLinkTitle', { url: descriptionLinkUrl ?? '' })}
@@ -501,19 +488,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
                   {descriptionCopyButton}
                 </div>
                 <div className="task-description-modal__preview">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkBreaks, remarkGfm]}
-                    components={{
-                      a: ({ href, children, title }) => (
-                        <a
-                          href={href ? getExternalLinkHref(href) : undefined}
-                          title={title}
-                        >
-                          {children}
-                        </a>
-                      ),
-                    }}
-                  >
+                  <ReactMarkdown remarkPlugins={[remarkBreaks, remarkGfm]}>
                     {item.description || t('task.nothingToPreview')}
                   </ReactMarkdown>
                 </div>

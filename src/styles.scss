@@ -733,6 +733,7 @@ body {
     @media (max-width: 600px) {
         grid-template-columns: 1fr;
         gap: 12px;
+        margin-bottom: 70px;
     }
 
     @media (min-width: 601px) {
