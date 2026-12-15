@@ -189,7 +189,7 @@ export const TodoItem: React.FC<TodoItemProps> = ({
   const descriptionLinkUrl = getLinkOnlyUrl(item.description);
 
   const showLinkTitle = Boolean(
-    descriptionLinkUrl && !descriptionModalOpen && !titleEditing && item.title.trim()
+    descriptionLinkUrl && !titleEditing && item.title.trim()
   );
 
   const titlePlaceholder =

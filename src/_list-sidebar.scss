@@ -4,6 +4,7 @@
     $sidebar-width: clamp(200px, 22vw, 250px);
     $spacing: 12px;
     $radius: 8px;
+    $section-margin: 12px;
 
     .list-sidebar {
         display: none;
@@ -34,7 +35,6 @@
             grid-row: 2 / 4;
             min-width: 0;
             overflow: auto;
-            // padding: $spacing;
         }
 
         .list-sidebar {
@@ -44,7 +44,8 @@
             grid-row: 2;
             min-height: 0;
             background: $surface;
-            border-right: 1px solid $border;
+            margin: 0 $section-margin $section-margin $section-margin;
+            border-radius: $radius;
         }
 
         .list-sidebar__heading {
@@ -54,6 +55,7 @@
             gap: $spacing;
             padding: ($spacing * 2) $spacing $spacing;
             color: $muted;
+            border-bottom: 1px solid $border;
 
             h2 {
                 font-size: 0.75rem;
@@ -68,7 +70,6 @@
             overflow-y: auto;
             overscroll-behavior: contain;
             padding: 4px $spacing $spacing;
-            scrollbar-width: thin;
         }
 
         .list-sidebar__version {
@@ -130,14 +131,7 @@
         }
 
         .list-sidebar__symbol {
-            flex-shrink: 0;
-            min-width: 20px;
-            color: $muted;
-            font-size: 0.75rem;
             text-align: center;
-        }
-
-        .list-sidebar__symbol {
             color: $accent;
             font-size: 1.25rem;
         }
@@ -161,8 +155,6 @@
             grid-row: 3;
             height: auto;
             padding: $spacing;
-            border-top: 1px solid $border;
-            border-right: 1px solid $border;
             overflow: visible;
 
             .starred-tab,

@@ -84,6 +84,8 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
       </div>
 
       <div className="sync-controls">
+        <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
+        
         {!isConnected && (
           <button
             className="btn btn-primary"
@@ -96,7 +98,6 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
           </button>
         )}
 
-        <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
 
         <LanguageSwitcher />
 

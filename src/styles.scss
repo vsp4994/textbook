@@ -7,6 +7,7 @@ $primary-color: var(--primary);
 $primary-hover: var(--primary-hover);
 $bg-color: var(--background);
 $card-bg: var(--surface);
+$category-card-bg: var(--category-surface);
 $text-color: var(--foreground);
 $text-muted: var(--muted);
 $border-color: var(--border-color);
@@ -17,11 +18,10 @@ $focus-color: var(--focus);
 
 $border-radius: 6px;
 $transition-speed: 0.2s;
+$section-margin: 12px;
 
-@include list-sidebar.styles(
-    $bg-color, $card-bg, $text-color, $text-muted,
-    $border-color, $primary-color, $focus-color
-);
+@include list-sidebar.styles($bg-color, $card-bg, $text-color, $text-muted,
+    $border-color, $primary-color, $focus-color);
 
 .category-header,
 .icon-btn {
@@ -142,7 +142,9 @@ body {
 
 .app-header {
     background-color: $card-bg;
-    padding: 16px;
+    padding: 12px;
+    margin: $section-margin;
+    border-radius: $border-radius;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     display: flex;
     flex-direction: column;
@@ -153,7 +155,8 @@ body {
 
     @media (max-width: 600px) {
         padding: 4px;
-
+        margin: 0;
+        border-radius: 0;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
     }
 }
@@ -245,13 +248,22 @@ body {
     z-index: 30;
     background-color: $card-bg;
 
-    width: 100%;
     height: 50px;
 
     display: flex;
     align-items: stretch;
     gap: 4px;
     overflow-x: clip;
+
+    margin: 0 $section-margin $section-margin $section-margin;
+    border-radius: $border-radius;
+
+    @media (max-width: 600px) {
+        height: 60px;
+        margin: 0;
+        border-radius: 0;
+        border-top: 0.5px solid $border-color;
+    }
 
     .tab-list {
         display: inline-flex;
@@ -268,15 +280,6 @@ body {
 
         &::-webkit-scrollbar {
             display: none;
-        }
-
-        .tab-list-item-index {
-            font-size: 0.6rem;
-            color: gray;
-
-            @media (max-width: 600px) {
-                display: none;
-            }
         }
     }
 }
@@ -318,6 +321,7 @@ body {
             height: 9px;
             flex: 0 0 9px;
             border-radius: 50%;
+            margin-top: 6px;
         }
     }
 
@@ -337,7 +341,9 @@ body {
 
 .tab-item.starred-tab {
     flex-shrink: 0;
-    box-shadow: 4px 0 8px rgba(0, 0, 0, 0.5);
+    box-shadow: 4px 5px 8px rgba(0, 0, 0, 0.5);
+    align-items: center;
+    justify-content: center;
 
     .starred-tab-icon {
         color: $primary-color;
@@ -355,7 +361,7 @@ body {
     .starred-tab-label-count {
         background-color: rgba($text-muted, 0.15);
         border-radius: 999px;
-        padding: 2px 8px;
+        padding: 2px 6px;
     }
 
     @media (max-width: 600px) {
@@ -370,6 +376,7 @@ body {
 }
 
 .app-body {
+    background-color: $card-bg;
     flex: 1 1 auto;
     min-height: 0;
 
@@ -380,14 +387,18 @@ body {
     @media (min-width: 601px) {
         display: flex;
         flex-direction: column;
+        margin: 0 $section-margin $section-margin 0;
+        border-radius: $border-radius;
     }
 }
 
 .list-wrapper {
+    background-color: $card-bg;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 6px;
+    padding: 12px;
+    margin: 0;
 
     @media (min-width: 601px) {
         flex: 1 1 0;
@@ -401,7 +412,7 @@ body {
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin:0;
+    margin: 0;
 }
 
 .list-title-group {
@@ -419,13 +430,33 @@ body {
     border-radius: 50%;
 }
 
-.list-color-dot--red { background-color: #ef4444; }
-.list-color-dot--green { background-color: #22c55e; }
-.list-color-dot--blue { background-color: #3b82f6; }
-.list-color-dot--yellow { background-color: #eab308; }
-.list-color-dot--orange { background-color: #f97316; }
-.list-color-dot--violet { background-color: #8b5cf6; }
-.list-color-dot--gray { background-color: #94a3b8; }
+.list-color-dot--red {
+    background-color: #ef4444;
+}
+
+.list-color-dot--green {
+    background-color: #22c55e;
+}
+
+.list-color-dot--blue {
+    background-color: #3b82f6;
+}
+
+.list-color-dot--yellow {
+    background-color: #eab308;
+}
+
+.list-color-dot--orange {
+    background-color: #f97316;
+}
+
+.list-color-dot--violet {
+    background-color: #8b5cf6;
+}
+
+.list-color-dot--gray {
+    background-color: #94a3b8;
+}
 
 .list-option-title-dot {
     display: inline-block;
@@ -515,6 +546,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    margin-bottom: 70px;
 
     .starred-groups {
         display: flex;
@@ -755,7 +787,7 @@ body {
 }
 
 .category-card {
-    background-color: rgba($card-bg, 0.35);
+    background-color: $category-card-bg;
     border-radius: $border-radius;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     overflow: visible;
@@ -878,7 +910,7 @@ body {
 }
 
 @media (min-width: 601px) {
-    .category-card.depth-1 > .category-header .category-title {
+    .category-card.depth-1>.category-header .category-title {
         margin-left: 8px;
     }
 }
@@ -941,7 +973,7 @@ body {
     align-items: center;
     gap: 4px;
     min-width: 0;
-
+    
     &__actions {
         display: flex;
         gap: 4px;
@@ -1008,15 +1040,18 @@ body {
     font: inherit;
     text-align: left;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
 
     &:focus-visible {
         outline: 3px solid $focus-color;
         outline-offset: 2px;
     }
 
-    &:hover {
-        background-color: rgba($primary-color, 0.08);
-        border-radius: 4px;
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            background-color: rgba($primary-color, 0.08);
+            border-radius: 4px;
+        }
     }
 
     &__title {
@@ -1142,7 +1177,7 @@ body {
 .task-description-modal {
     display: flex;
     width: min(680px, 100%);
-    max-height: min(720px, 90vh);
+    max-height: 90%;
     box-sizing: border-box;
     flex-direction: column;
     gap: 16px;
@@ -1467,7 +1502,7 @@ body {
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    box-shadow: -4px 0 8px rgba(0, 0, 0, 0.5);
+    box-shadow: -4px 5px 8px rgba(0, 0, 0, 0.5);
     width: 50px;
 
     .tab-options-button {
