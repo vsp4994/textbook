@@ -31,6 +31,8 @@ export const DEFAULT_LIST_COLOR: ListColor = 'gray';
 export interface SyncMetadata {
   lastSyncedAt: string | null;
   remoteRevision: string | null;
+  // Populated only on the confirmed IndexedDB sync base.
+  remoteFileId?: string;
   isDirty: boolean;
   documentVersion: number;
 }

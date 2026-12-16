@@ -8,6 +8,7 @@ const DRIVE_UPLOAD_BASE_URL = 'https://www.googleapis.com/upload/drive/v3';
 
 interface DriveFileListResponse {
   files: DriveFileMetadata[];
+  nextPageToken?: string;
 }
 
 interface DriveAboutResponse {
@@ -25,18 +26,23 @@ const isDriveFileMetadata = (value: unknown): value is DriveFileMetadata => {
   if (!isRecord(value)) return false;
 
   return (
-    typeof value.id === 'string' &&
-    typeof value.version === 'string' &&
+    typeof value.id === 'string' && value.id.length > 0 &&
+    typeof value.version === 'string' && /^\d+$/.test(value.version) &&
     typeof value.modifiedTime === 'string'
   );
 };
 
 const isDriveFileListResponse = (value: unknown): value is DriveFileListResponse =>
-  isRecord(value) && Array.isArray(value.files) && value.files.every(isDriveFileMetadata);
+  isRecord(value) && Array.isArray(value.files) && value.files.every(isDriveFileMetadata) &&
+  (value.nextPageToken === undefined || typeof value.nextPageToken === 'string');
 
 const isDriveAboutResponse = (value: unknown): value is DriveAboutResponse => {
   if (!isRecord(value) || !isRecord(value.user)) return false;
-  return typeof value.user.permissionId === 'string';
+  return (
+    typeof value.user.permissionId === 'string' && value.user.permissionId.trim().length > 0 &&
+    (value.user.displayName === undefined || typeof value.user.displayName === 'string') &&
+    (value.user.emailAddress === undefined || typeof value.user.emailAddress === 'string')
+  );
 };
 
 export interface GoogleDriveSyncService {
@@ -69,16 +75,22 @@ export const createGoogleDriveSyncService = (apiService: GoogleApiService): Goog
       spaces: 'appDataFolder',
       orderBy: 'modifiedTime desc',
       pageSize: '100',
-      fields: 'files(id,version,modifiedTime)',
+      fields: 'nextPageToken,files(id,version,modifiedTime)',
     });
 
-    const response = await apiService.requestJson(
-      `${DRIVE_API_BASE_URL}/files?${params.toString()}`,
-      undefined,
-      isDriveFileListResponse
-    );
-
-    return response.files;
+    const files: DriveFileMetadata[] = [];
+    let nextPageToken: string | undefined;
+    do {
+      if (nextPageToken) params.set('pageToken', nextPageToken);
+      const response = await apiService.requestJson(
+        `${DRIVE_API_BASE_URL}/files?${params.toString()}`,
+        undefined,
+        isDriveFileListResponse
+      );
+      files.push(...response.files);
+      nextPageToken = response.nextPageToken;
+    } while (nextPageToken);
+    return files;
   };
 
   const getFileMetadata = async (fileId: string): Promise<DriveFileMetadata> => {
@@ -94,7 +106,10 @@ export const createGoogleDriveSyncService = (apiService: GoogleApiService): Goog
     const response = await apiService.request(
       `${DRIVE_API_BASE_URL}/files/${encodeURIComponent(fileId)}?alt=media`
     );
-    const value: unknown = await response.json();
+    const value: unknown = await response.json().catch((error: unknown) => {
+      if (error instanceof SyntaxError) return null;
+      throw error;
+    });
 
     if (!isAppDocument(value)) {
       throw new Error('The Google Drive data file is invalid or corrupted. Local data was not replaced.');

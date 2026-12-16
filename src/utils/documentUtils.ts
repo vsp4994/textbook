@@ -27,13 +27,16 @@ export const createEmptyDocument = (): AppDocument => ({
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null;
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const isTodoItem = (value: unknown): value is TodoItemType => {
   if (!isRecord(value)) return false;
   if (typeof value.id !== 'string' || typeof value.title !== 'string') return false;
   if (typeof value.completed !== 'boolean') return false;
-  return true;
+  return (
+    (value.description == null || typeof value.description === 'string') &&
+    (value.starred == null || typeof value.starred === 'boolean')
+  );
 };
 
 const isCategory = (value: unknown): value is Category => {
@@ -41,7 +44,12 @@ const isCategory = (value: unknown): value is Category => {
   if (typeof value.id !== 'string' || typeof value.title !== 'string') return false;
   if (!Array.isArray(value.items) || !value.items.every(isTodoItem)) return false;
   if (!Array.isArray(value.subcategories) || !value.subcategories.every(isCategory)) return false;
-  return true;
+  return (
+    (value.collapsed === undefined || typeof value.collapsed === 'boolean') &&
+    (value.showCheckboxes === undefined || typeof value.showCheckboxes === 'boolean') &&
+    (value.sortCheckedToBottom == null || typeof value.sortCheckedToBottom === 'boolean') &&
+    (value.depth === undefined || (typeof value.depth === 'number' && Number.isInteger(value.depth)))
+  );
 };
 
 const isTodoList = (value: unknown): value is TodoList => {
@@ -63,7 +71,13 @@ export const isAppDocument = (value: unknown): value is AppDocument => {
   if (!isRecord(value)) return false;
   if (typeof value.documentId !== 'string' || typeof value.updatedAt !== 'string') return false;
   if (!Array.isArray(value.lists) || !value.lists.every(isTodoList)) return false;
-  return isRecord(value.syncMetadata);
+  if (!isRecord(value.syncMetadata)) return false;
+  const { documentVersion } = value.syncMetadata;
+  return (
+    (value.version == null || (typeof value.version === 'number' && Number.isInteger(value.version))) &&
+    (value.activeListId == null || typeof value.activeListId === 'string') &&
+    (documentVersion == null || (typeof documentVersion === 'number' && Number.isInteger(documentVersion)))
+  );
 };
 
 export const migrateDocument = (document: AppDocument): AppDocument => ({
@@ -89,7 +103,7 @@ export const markDocumentSynced = (
 ): AppDocument => ({
   ...document,
   syncMetadata: {
-    ...document.syncMetadata,
+    documentVersion: document.syncMetadata.documentVersion,
     isDirty: false,
     lastSyncedAt: syncedAt,
     remoteRevision,
