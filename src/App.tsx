@@ -31,6 +31,8 @@ import { generateUUID } from './utils/uuid';
 import { SyncPanel } from './components/SyncPanel';
 import { ListSidebar } from './components/ListSidebar';
 import { ThemeToggle } from './components/ThemeToggle';
+import { PublicLinks } from './components/PublicLinks';
+import { PublicInformationModal, type PublicPage } from './components/PublicInformationModal';
 import type { SearchNavigationTarget, SearchResult } from './search';
 import { createImportedList } from './importTextbookJson';
 import { buildLinkDestinationSections } from './utils/linkDestinations';
@@ -133,6 +135,22 @@ const AppContent = ({ document }: AppContentProps) => {
   const tabOptionsRef = useRef<HTMLButtonElement>(null);
   const tabMenuRef = useRef<HTMLDivElement | null>(null);
   const tabListRef = useRef<HTMLDivElement | null>(null);
+  const [publicPage, setPublicPage] = useState<PublicPage | null>(null);
+  const publicPageTriggerRef = useRef<HTMLElement | null>(null);
+
+  const openPublicPage = (page: PublicPage): void => {
+    const activeElement = window.document.activeElement;
+    publicPageTriggerRef.current = activeElement instanceof HTMLElement ? activeElement : null;
+    setTabMenuOpen(false);
+    setPublicPage(page);
+  };
+
+  const closePublicPage = useCallback((): void => {
+    setPublicPage(null);
+    const trigger = publicPageTriggerRef.current;
+    if (trigger?.isConnected) trigger.focus();
+    else tabOptionsRef.current?.focus();
+  }, []);
 
   const importFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -220,9 +238,8 @@ const AppContent = ({ document }: AppContentProps) => {
     parameters.delete('shared_title');
     parameters.delete('shared_text');
     parameters.delete('shared_url');
-    const cleanedUrl = `${window.location.pathname}${
-      parameters.toString() ? `?${parameters.toString()}` : ''
-    }${window.location.hash}`;
+    const cleanedUrl = `${window.location.pathname}${parameters.toString() ? `?${parameters.toString()}` : ''
+      }${window.location.hash}`;
     window.history.replaceState(window.history.state, '', cleanedUrl);
 
     if (!sharedLink) {
@@ -1028,7 +1045,8 @@ const AppContent = ({ document }: AppContentProps) => {
       !tabMenuOpen &&
       !openDropdownId &&
       !moveEntity &&
-      !saveLinkState,
+      !saveLinkState &&
+      !publicPage,
     onSwipeLeft: () => openAdjacentList(1),
     onSwipeRight: () => openAdjacentList(-1),
     shouldIgnoreTarget: (target) =>
@@ -1056,7 +1074,8 @@ const AppContent = ({ document }: AppContentProps) => {
       !tabMenuOpen &&
       !openDropdownId &&
       !moveEntity &&
-      !saveLinkState,
+      !saveLinkState &&
+      !publicPage,
   });
 
   if (isLoading) {
@@ -1077,6 +1096,7 @@ const AppContent = ({ document }: AppContentProps) => {
           isDbAvailable={isDbAvailable}
           onSearchNavigate={handleSearchNavigate}
           mobileSearchContainer={mobileSearchContainer}
+          onOpenPublicPage={openPublicPage}
         />
       </nav>
 
@@ -1102,11 +1122,11 @@ const AppContent = ({ document }: AppContentProps) => {
             key={activeListId}
             className={`list-wrapper${slideFrom === 'left' ? ' slide-from-left' : ''}`}
           >
-             <div className="list-header-row">
-               <div className="list-title-group">
-                 <span className={`list-color-dot list-color-dot--${activeList.color}`} aria-hidden="true" />
-                 <span className="list-title">{activeList.title}</span>
-               </div>
+            <div className="list-header-row">
+              <div className="list-title-group">
+                <span className={`list-color-dot list-color-dot--${activeList.color}`} aria-hidden="true" />
+                <span className="list-title">{activeList.title}</span>
+              </div>
               <button className="btn btn-outline" onClick={handleAddRootCategory} type="button">
                 <Icon name="ri-add-line" />{t('app.addCategory')}
               </button>
@@ -1187,111 +1207,113 @@ const AppContent = ({ document }: AppContentProps) => {
         </div>
 
         <div className="tab-options">
-            <button
-              ref={tabOptionsRef}
-              className="tab-options-button"
-              onClick={toggleTabMenu}
-              type="button"
-              title={t('app.listOptions')}
-              aria-label={t('app.listOptions')}
-              aria-expanded={tabMenuOpen}
+          <button
+            ref={tabOptionsRef}
+            className="tab-options-button"
+            onClick={toggleTabMenu}
+            type="button"
+            title={t('app.listOptions')}
+            aria-label={t('app.listOptions')}
+            aria-expanded={tabMenuOpen}
+          >
+            <Icon name="ri-list-settings-line" />
+          </button>
+          {tabMenuOpen && doc && (
+            <div
+              ref={tabMenuRef}
+              className="tab-options-menu"
+              // The full-height list reads the menu's computed top through
+              // --tab-menu-top so its max-height can fill the viewport below.
+              style={{
+                top: tabMenuPos.top,
+                left: tabMenuPos.left,
+                '--tab-menu-top': `${tabMenuPos.top}px`,
+              } as CSSProperties}
             >
-              <Icon name="ri-list-settings-line" />
-            </button>
-
-            {tabMenuOpen && doc && (
-              <div
-                ref={tabMenuRef}
-                className="tab-options-menu"
-                // The full-height list reads the menu's computed top through
-                // --tab-menu-top so its max-height can fill the viewport below.
-                style={{
-                  top: tabMenuPos.top,
-                  left: tabMenuPos.left,
-                  '--tab-menu-top': `${tabMenuPos.top}px`,
-                } as CSSProperties}
-              >
-                <button
-                  className="tab-options-add-list"
-                  onClick={() => {
-                    setTabMenuOpen(false);
-                    handleAddList();
-                  }}
-                  type="button"
-                >
-                  <Icon name="ri-add-line" />
-                  <span>{t('app.addList')}</span>
-                </button>
-                {doc.lists.length === 0 ? (
-                  <div className="tab-options-empty">{t('app.noListsYet')}</div>
-                ) : (
-                  <ReorderList
-                    items={doc.lists}
-                    getItemId={(list) => list.id}
-                    renderItem={(list) => (
-                      <>
-                        <Icon name="ri-draggable" className="tab-options-drag reorder-handle" />
-                        <button
-                          className="tab-options-title"
-                          onClick={() => handleSelectList(list.id)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          type="button"
-                          title={t('app.goToList', { title: list.title })}
-                        >
-                          <span
-                            className={`list-option-title-dot list-color-dot--${list.color}`}
-                            aria-hidden="true"
-                          />
-                          {list.title}
-                        </button>
-                        {list.id === activeListId && (
-                          <Icon name="ri-check-line" className="tab-options-active" />
-                        )}
-                        <button
-                          className="icon-btn primary"
-                          onClick={() => handleEditList(list.id)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          type="button"
-                          title={t('app.renameList')}
-                        >
-                          <Icon name="ri-pencil-line" />
-                        </button>
-                        <button
-                          className="icon-btn danger"
-                          onClick={() => handleDeleteList(list.id)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          type="button"
-                          title={t('app.deleteList')}
-                        >
-                          <Icon name="ri-delete-bin-line" />
-                        </button>
-                      </>
-                    )}
-                    onReorder={handleReorderLists}
-                    className="tab-options-list"
-                    itemClassName="tab-options-item"
-                  />
-                )}
-
-                {showDocDiagnostics && docDiagnostics && (
-                  <div className="tab-options-menu-stats">
-                    {t('app.diagnostics', {
-                      sizeKb: docDiagnostics.sizeKb,
-                      lines: docDiagnostics.lines,
-                      tasks: docDiagnostics.tasks,
-                    })}
-                  </div>
-                )}
-                <div className="tab-options-theme">
-                  <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
-                    v{__APP_VERSION__}
-                  </span>
-                  <ThemeToggle showLabel onSelect={() => setTabMenuOpen(false)} />
-                </div>
+              <div className="tab-options-theme">
+                <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
+                  v{__APP_VERSION__}
+                </span>
+                <ThemeToggle showLabel onSelect={() => setTabMenuOpen(false)} />
               </div>
-            )}
-          </div>
+              <PublicLinks variant="menu" onSelect={openPublicPage} />
+              <button
+                className="tab-options-add-list"
+                onClick={() => {
+                  setTabMenuOpen(false);
+                  handleAddList();
+                }}
+                type="button"
+              >
+                <Icon name="ri-add-line" />
+                <span>{t('app.addList')}</span>
+              </button>
+              {doc.lists.length === 0 ? (
+                <div className="tab-options-empty">{t('app.noListsYet')}</div>
+              ) : (
+                <ReorderList
+                  items={doc.lists}
+                  getItemId={(list) => list.id}
+                  renderItem={(list) => (
+                    <>
+                      <Icon name="ri-draggable" className="tab-options-drag reorder-handle" />
+                      <button
+                        className="tab-options-title"
+                        onClick={() => handleSelectList(list.id)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        type="button"
+                        title={t('app.goToList', { title: list.title })}
+                      >
+                        <span
+                          className={`list-option-title-dot list-color-dot--${list.color}`}
+                          aria-hidden="true"
+                        />
+                        {list.title}
+                      </button>
+                      {list.id === activeListId && (
+                        <Icon name="ri-check-line" className="tab-options-active" />
+                      )}
+                      <button
+                        className="icon-btn primary"
+                        onClick={() => handleEditList(list.id)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        type="button"
+                        title={t('app.renameList')}
+                      >
+                        <Icon name="ri-pencil-line" />
+                      </button>
+                      <button
+                        className="icon-btn danger"
+                        onClick={() => handleDeleteList(list.id)}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        type="button"
+                        title={t('app.deleteList')}
+                      >
+                        <Icon name="ri-delete-bin-line" />
+                      </button>
+                    </>
+                  )}
+                  onReorder={handleReorderLists}
+                  className="tab-options-list"
+                  itemClassName="tab-options-item"
+                />
+              )}
+
+              {showDocDiagnostics && docDiagnostics && (
+                <div className="tab-options-menu-stats">
+                  {t('app.diagnostics', {
+                    sizeKb: docDiagnostics.sizeKb,
+                    lines: docDiagnostics.lines,
+                    tasks: docDiagnostics.tasks,
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </footer>
+
+      {publicPage && <PublicInformationModal page={publicPage} onClose={closePublicPage} />}
 
       {toast && (
         <Toast

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#da881e">
+  <meta name="description" content="Confidentialité TextBook : stockage du navigateur, synchronisation Google Drive facultative, conservation et droits.">
+  <title>Politique de confidentialité — TextBook</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="../legal.css">
+  <script src="../legal-page.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Aller au contenu</a>
+  <header>
+    <a class="brand" href="../"><img src="../app-icon-192.png" width="48" height="48" alt="">TextBook</a>
+    <nav aria-label="Navigation">
+      <a href="../">Ouvrir l’application</a>
+      <a href="./about.html">À propos</a>
+      <a href="./terms.html">Conditions d’utilisation</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Politique de confidentialité</h1>
+    <article id="francais" lang="fr">
+      <p>Applicable à TextBook 2026.51.3. Mise à jour le 16 décembre 2026.</p>
+      <p>Contact du développeur et demandes relatives aux données : <a href="mailto:vsp4994@gmail.com">vsp4994@gmail.com</a>.</p>
+      <p class="notice"><strong>Informations restant à fournir avant publication :</strong> le propriétaire doit préciser l’identité légale de l’exploitant/responsable du traitement et toute coordonnée supplémentaire légalement requise, puis confirmer les bases légales et les informations requises sur les transferts internationaux.</p>
+      <section>
+        <h3>1. Données stockées et finalités</h3>
+        <ul>
+          <li><strong>Documents :</strong> listes, catégories, tâches, notes, liens et métadonnées de synchronisation sont stockés dans IndexedDB, base <code>TodoAppDatabase</code>, magasin <code>documents</code>. Des documents invités, propres aux comptes, des instantanés de synchronisation et une ancienne copie de récupération peuvent être conservés. Si IndexedDB est indisponible, le stockage de secours en mémoire est temporaire et peut être perdu au rechargement.</li>
+          <li><strong>Compte mémorisé :</strong> identifiant Google Drive (permission ID), nom et adresse e-mail sont conservés dans <code>localStorage</code>, clé <code>textbook_google_user</code> ; l’identifiant du compte actif est conservé sous <code>textbook_active_user_id</code>. Cela restaure le contexte local et facilite la reconnexion au bon compte. La langue et le thème sont aussi conservés localement.</li>
+          <li><strong>Autorisation :</strong> le jeton d’accès Google et sa date d’expiration sont conservés en mémoire et dans <code>sessionStorage</code>, sous <code>textbook_google_access_token</code> et <code>textbook_google_token_expiry</code>. Ils peuvent survivre au rechargement dans la même session/onglet. La restauration de session du navigateur peut modifier leur durée de conservation. L’expiration empêche leur utilisation par l’application mais ne garantit pas la suppression immédiate des entrées stockées. La déconnexion efface ces entrées.</li>
+          <li><strong>Ressources hors ligne :</strong> un service worker met en cache les fichiers de l’application et les pages d’information publiques, séparément des documents.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>2. Accès Google et synchronisation facultatifs</h3>
+        <p>La connexion Google est facultative. TextBook demande uniquement <code>https://www.googleapis.com/auth/drive.appdata</code>. L’application lit les informations du compte Drive pour l’identifier et lit/écrit le document <code>textbook-data.json</code> dans le dossier caché <code>appDataFolder</code>. Elle ne demande pas l’accès aux fichiers Drive ordinaires. Le contenu et les métadonnées sont transmis directement du navigateur aux API Google pour la synchronisation.</p>
+        <p>Aucun serveur exploité par le développeur ne stocke vos documents. Le code n’envoie ni documents ni jetons Google à un serveur documentaire du développeur et n’intègre ni publicité ni outil d’analyse d’audience. Cela ne signifie pas que les services d’hébergement et Google ne reçoivent aucune information technique.</p>
+        <p>L’utilisation et le transfert par TextBook à toute autre application d’informations reçues des API Google respecteront la <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, notamment ses exigences « Limited Use ». Ces données servent aux fonctionnalités visibles de compte et de synchronisation, et non à la publicité, à la vente ou à un profilage sans rapport.</p>
+      </section>
+      <section>
+        <h3>3. Conservation et suppression</h3>
+        <p>Les documents locaux et préférences mémorisées ne sont pas supprimés automatiquement après une durée déterminée. Ils persistent jusqu’à une action de l’application, l’effacement des données du site, leur éviction par le navigateur ou la suppression du profil. Changer de compte ou se déconnecter ne garantit pas l’effacement de tous les comptes locaux ou copies de récupération.</p>
+        <p>Vous pouvez supprimer listes, catégories et tâches dans l’application. Une synchronisation réussie répercute ces modifications dans le document cloud actuel. La déconnexion nécessite d’abord une dernière synchronisation réussie, puis supprime le document local et l’instantané du compte actuel, les informations de compte mémorisées et les jetons, et revient à un document invité vide. Elle est indisponible dans certains états hors ligne, d’erreur ou de réautorisation. Elle ne supprime <strong>ni</strong> la copie Drive <strong>ni</strong> l’autorisation Google.</p>
+        <p>Pour effacer les données locales, fermez les autres onglets de l’application et utilisez les réglages du navigateur pour supprimer IndexedDB, localStorage, sessionStorage et les caches de l’origine d’hébergement. Cela peut affecter d’autres applications de la même origine. L’effacement local ne supprime pas les données Drive ; une reconnexion peut les télécharger à nouveau.</p>
+        <p>L’application ne propose pas de suppression complète des données cloud. Dans Google Drive sur le web : Paramètres → Gérer les applications → TextBook (ou le nom Google configuré) → Options → Supprimer les données d’application masquées, si disponible. Pour retirer l’accès, supprimez la connexion TextBook dans les <a href="https://myaccount.google.com/connections">connexions tierces du compte Google</a>. Révocation et suppression sont distinctes : révoquer n’efface pas en soi le document stocké. Google gère ses propres durées de conservation, sauvegardes et traitements de suppression.</p>
+      </section>
+      <section>
+        <h3>4. Accès, export et droits</h3>
+        <p>Vous pouvez consulter et modifier le contenu dans l’application. Cette version importe du JSON mais ne propose pas d’export/téléchargement du document complet ; la synchronisation n’est pas une sauvegarde indépendante. Les utilisateurs techniques peuvent récupérer le document local via les outils de développement du navigateur ; les données Drive masquées ne sont pas un fichier Drive ordinaire téléchargeable. Un export accessible reste une fonctionnalité manquante.</p>
+        <p>Lorsque le RGPD s’applique, vous pouvez disposer des droits d’accès, de rectification, d’effacement, de limitation, de portabilité, d’opposition et de retrait du consentement lorsque le traitement repose sur celui-ci, sans affecter la licéité des traitements antérieurs. Vous pouvez saisir une autorité de contrôle compétente. Ces droits sont soumis aux conditions légales. Le contenu uniquement local se gère sur votre appareil ; les données détenues par Google nécessitent aussi ses outils. Adressez vos demandes à <a href="mailto:vsp4994@gmail.com">vsp4994@gmail.com</a>. Le propriétaire doit confirmer les bases légales et les modalités de traitement des demandes avant publication.</p>
+      </section>
+      <section>
+        <h3>5. Tiers et limites de sécurité</h3>
+        <p>GitHub Pages héberge le site et les fichiers de l’application. GitHub peut traiter les adresses IP et les informations de requête selon sa <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">déclaration de confidentialité</a>. L’application charge Google Identity Services, y compris en mode invité ; Google peut recevoir des informations réseau/appareil avant toute connexion volontaire. L’autorisation et Drive relèvent des <a href="https://policies.google.com/privacy">règles de confidentialité Google</a> et des conditions Google applicables. Ces prestataires peuvent traiter des informations hors de votre pays.</p>
+        <p>TextBook ne met en œuvre ni chiffrement applicatif des documents ni chiffrement de bout en bout. Les jetons dans sessionStorage et les documents du navigateur sont accessibles aux scripts exécutés sur la même origine ; protégez votre appareil et votre profil. Aucune garantie absolue de sécurité, confidentialité ou disponibilité n’est donnée.</p>
+      </section>
+      <section><h3>6. Modifications</h3><p>Les modifications seront publiées ici avec une nouvelle date. Une copie installée/hors ligne peut afficher une ancienne politique jusqu’à la mise à jour du service worker et au rechargement en ligne.</p></section>
+    </article>
+  </main>
+  <footer><a href="./about.html">À propos</a> · <a href="./terms.html">Conditions d’utilisation</a> · TextBook 2026.51.3</footer>
+</body>
+</html>

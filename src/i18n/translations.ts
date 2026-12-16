@@ -3,6 +3,11 @@ import type { Language, TranslateParams } from './types';
 // English error strings must exactly match thrown messages: localizeErrorMessage reverse-maps them.
 
 const en = {
+  'legal.navigation': 'About and legal information',
+  'legal.about': 'About',
+  'legal.privacy': 'Privacy Policy',
+  'legal.terms': 'Terms of Service',
+  'legal.openPage': 'Open public page in a new tab',
   'common.confirm': 'Confirm',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
@@ -152,7 +157,7 @@ const en = {
   'search.placeholder': 'Search tasks, categories, lists...',
   'search.clear': 'Clear search',
   'search.close': 'Close search',
-  'search.search': 'Search',
+  'search.search': 'Search tasks, categories, lists...',
   'search.noResults': 'No results for "{{query}}"',
   'search.ariaLabel': 'Search the document',
 
@@ -210,6 +215,11 @@ const en = {
 };
 
 const fr: Dictionary = {
+  'legal.navigation': 'À propos et informations légales',
+  'legal.about': 'À propos',
+  'legal.privacy': 'Confidentialité',
+  'legal.terms': 'Conditions d’utilisation',
+  'legal.openPage': 'Ouvrir la page publique dans un nouvel onglet',
   'common.confirm': 'Confirmer',
   'common.cancel': 'Annuler',
   'common.close': 'Fermer',
@@ -364,7 +374,7 @@ const fr: Dictionary = {
   'search.placeholder': 'Rechercher des tâches, catégories, listes…',
   'search.clear': 'Effacer la recherche',
   'search.close': 'Fermer la recherche',
-  'search.search': 'Rechercher',
+  'search.search': 'Rechercher des tâches, catégories, listes…',
   'search.noResults': 'Aucun résultat pour « {{query}} »',
   'search.ariaLabel': 'Rechercher dans le document',
 

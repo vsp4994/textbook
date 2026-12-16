@@ -5,7 +5,7 @@ const expectedTag = `v${packageJson.version}`;
 const releaseTag = process.env.GITHUB_REF_NAME;
 
 if (process.env.GITHUB_REF_TYPE !== 'tag' || !/^v\d+\.\d+\.\d+$/.test(releaseTag ?? '')) {
-  throw new Error('Production deployment requires a version tag such as v1.0.0.');
+  throw new Error(`Production deployment requires a version tag such as ${expectedTag}.`);
 }
 
 if (releaseTag !== expectedTag) {

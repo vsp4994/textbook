@@ -72,8 +72,11 @@ export const ListSidebar = ({
         ))}
         {lists.length === 0 && <p className="list-sidebar__empty">{t('app.noListsYet')}</p>}
       </nav>
-      <span className="app-version list-sidebar__version" title={t('app.version', { version: __APP_VERSION__ })}>
-        v{__APP_VERSION__}
+      <span
+        className="app-version list-sidebar__version"
+        title={import.meta.env.DEV ? 'dev_mode' : t('app.version', { version: __APP_VERSION__ })}
+      >
+        {import.meta.env.DEV ? 'dev_mode' : `v${__APP_VERSION__}`}
       </span>
     </aside>
   );

@@ -1,11 +1,12 @@
 {
   "name": "textbook",
   "private": true,
-  "version": "2026.51.2",
+  "version": "2026.51.3",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "npm run build:public-styles && vite",
+    "build:public-styles": "sass src/public-pages.scss public/legal.css --no-source-map",
+    "build": "npm run build:public-styles && tsc -b && vite build",
     "lint": "eslint .",
     "test": "node --test",
     "preview": "vite preview"

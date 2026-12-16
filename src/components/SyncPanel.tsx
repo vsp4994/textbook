@@ -5,12 +5,15 @@ import { useDriveSync } from '../sync/DriveSyncContext';
 import { LanguageSwitcher, localizeErrorMessage, useI18n, type TranslationKey } from '../i18n';
 import type { AppDocument, SyncStatus } from '../types';
 import { ThemeToggle } from './ThemeToggle';
+import { PublicLinks } from './PublicLinks';
+import type { PublicPage } from './PublicInformationModal';
 
 interface SyncPanelProps {
   document: AppDocument | null;
   isDbAvailable: boolean;
   onSearchNavigate: (result: SearchResult) => void;
   mobileSearchContainer: HTMLElement | null;
+  onOpenPublicPage: (page: PublicPage) => void;
 }
 
 const STATUS_LABEL_KEYS: Record<SyncStatus, TranslationKey> = {
@@ -33,7 +36,7 @@ const STATUS_CLASS_NAMES = {
   error: 'state-sync-failed',
 } as const;
 
-export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSearchContainer }: SyncPanelProps) => {
+export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSearchContainer, onOpenPublicPage }: SyncPanelProps) => {
   const { t } = useI18n();
   const {
     status,
@@ -71,86 +74,89 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
 
   return (
     <div className="sync-panel">
-      <div className="sync-status" aria-live="polite">
-        <img className="app-brand-icon" src={`${import.meta.env.BASE_URL}app-icon-192.png`} alt="TextBook" width="32" height="32" />
-        <span className={`status-badge ${STATUS_CLASS_NAMES[status]}`}>{t(STATUS_LABEL_KEYS[status])}</span>
+      <div className="sync-panel__account">
+        <div className="sync-status" aria-live="polite">
+          <img className="app-brand-icon" src={`${import.meta.env.BASE_URL}app-icon-192.png`} alt="TextBook" width="32" height="32" />
+          <span className={`status-badge ${STATUS_CLASS_NAMES[status]}`}>{t(STATUS_LABEL_KEYS[status])}</span>
 
-        {document?.syncMetadata.lastSyncedAt && (
-          <span className="timestamp">
-            {new Date(document.syncMetadata.lastSyncedAt).toLocaleTimeString()}
-          </span>
-        )}
-        {rememberedUser && (
-          <span className="status-badge" title={rememberedUser.emailAddress}>
-            {rememberedUser.emailAddress.slice(0, 3)}
-          </span>
-        )}
+          {document?.syncMetadata.lastSyncedAt && (
+            <span className="timestamp">
+              {new Date(document.syncMetadata.lastSyncedAt).toLocaleTimeString()}
+            </span>
+          )}
+          {rememberedUser && (
+            <span className="status-badge" title={rememberedUser.emailAddress}>
+              {rememberedUser.emailAddress.slice(0, 3)}
+            </span>
+          )}
+        </div>
+
+        <div className="sync-controls">
+          {!hasAccount && (
+            <button
+              className="btn btn-primary"
+              onClick={handleConnect}
+              disabled={isBusy}
+              type="button"
+              title={t('sync.connectTitle')}
+            >
+              <Icon name="ri-plug-line" />
+            </button>
+          )}
+
+          {needsReconnect && (
+            <button
+              className="btn btn-primary"
+              onClick={handleConnect}
+              disabled={isBusy}
+              type="button"
+              title={t('sync.connectTitle')}
+            >
+              <Icon name="ri-refresh-line" />
+            </button>
+          )}
+
+          {canRetrySync && (
+            <button
+              className="btn btn-primary"
+              onClick={handleRetrySync}
+              disabled={isBusy}
+              type="button"
+              title={t('sync.retryTitle')}
+            >
+              <Icon name="ri-refresh-line" />
+            </button>
+          )}
+
+          {status === 'offline' && hasAccount && (
+            <span className="auto-sync-indicator">
+              <Icon name="ri-cloud-off-line" />
+            </span>
+          )}
+
+          {hasAccount && (
+            <button
+              className="btn btn-outline"
+              onClick={handleLogout}
+              disabled={
+                isBusy ||
+                status === 'offline' ||
+                status === 'reauth-required' ||
+                status === 'error'
+              }
+              type="button"
+              title={t('sync.logoutTitle')}
+            >
+              <Icon name="ri-logout-box-line" />
+            </button>
+          )}
+        </div>
       </div>
+      <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
 
-      <div className="sync-controls">
-        <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
-        
-        {!hasAccount && (
-          <button
-            className="btn btn-primary"
-            onClick={handleConnect}
-            disabled={isBusy}
-            type="button"
-            title={t('sync.connectTitle')}
-          >
-            <Icon name="ri-plug-line" />
-          </button>
-        )}
-
-
+      <div className="sync-panel__preferences">
+        <PublicLinks variant="header" onSelect={onOpenPublicPage} />
         <LanguageSwitcher />
-
-        {needsReconnect && (
-          <button
-            className="btn btn-primary"
-            onClick={handleConnect}
-            disabled={isBusy}
-            type="button"
-            title={t('sync.connectTitle')}
-          >
-            <Icon name="ri-refresh-line" />
-          </button>
-        )}
-
-        {canRetrySync && (
-          <button
-            className="btn btn-primary"
-            onClick={handleRetrySync}
-            disabled={isBusy}
-            type="button"
-            title={t('sync.retryTitle')}
-          >
-            <Icon name="ri-refresh-line" />
-          </button>
-        )}
-
-        {status === 'offline' && hasAccount && (
-          <span className="auto-sync-indicator">
-            <Icon name="ri-cloud-off-line" />
-          </span>
-        )}
-
-        {hasAccount && (
-          <button
-            className="btn btn-outline"
-            onClick={handleLogout}
-            disabled={
-              isBusy ||
-              status === 'offline' ||
-              status === 'reauth-required' ||
-              status === 'error'
-            }
-            type="button"
-            title={t('sync.logoutTitle')}
-          >
-            <Icon name="ri-logout-box-line" />
-          </button>
-        )}
         <ThemeToggle className="theme-toggle--web" />
       </div>
 

@@ -13,8 +13,10 @@ export default defineConfig({
       registerType: 'autoUpdate',
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,woff}'],
+        // Legal documents must never fall back to the SPA shell.
+        navigateFallbackDenylist: [/\/(?:about|privacy|terms)\.html(?:\?|$)/],
         // Remix Icon adds ?t= to font URLs; Vite's hashed filenames already version these assets.
-        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^t$/],
+        ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^t$/, /^(?:lang|theme|embedded)$/],
       },
 
       includeAssets: [

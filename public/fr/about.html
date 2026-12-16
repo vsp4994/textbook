@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#da881e">
+  <meta name="description" content="À propos de TextBook : notes, listes et tâches hors ligne avec synchronisation Google Drive facultative.">
+  <title>À propos — TextBook</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="../legal.css">
+  <script src="../legal-page.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">Aller au contenu</a>
+  <header>
+    <a class="brand" href="../"><img src="../app-icon-192.png" width="48" height="48" alt="">TextBook</a>
+    <nav aria-label="Navigation">
+      <a href="../">Ouvrir l’application</a>
+      <a href="./privacy.html">Confidentialité</a>
+      <a href="./terms.html">Conditions d’utilisation</a>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>À propos</h1>
+    <article id="francais" lang="fr">
+      <h2>Vos notes, projets et idées au même endroit</h2>
+      <p>TextBook est une application web de notes, listes et tâches personnelles, conçue pour fonctionner d’abord hors ligne. Version 2026.51.3.</p>
+      <p>Contact du développeur : <a href="mailto:vsp4994@gmail.com">vsp4994@gmail.com</a>.</p>
+      <section>
+        <h3>Organisez votre quotidien</h3>
+        <p>Créez des listes colorées, des catégories imbriquées et des listes de tâches. Ajoutez des notes Markdown et des liens, marquez les tâches importantes d’une étoile, recherchez et réorganisez votre contenu, et importez du JSON TextBook dans une nouvelle liste. L’interface propose le français et l’anglais, les thèmes clair et sombre, sur mobile comme sur ordinateur.</p>
+      </section>
+      <section>
+        <h3>Stockage local, synchronisation facultative</h3>
+        <p>TextBook fonctionne en mode invité sans compte Google. Les documents sont enregistrés dans IndexedDB, dans votre navigateur. Une fois chargée et mise en cache, l’application peut fonctionner hors ligne et être installée comme application web progressive. Le stockage du navigateur peut être effacé ou indisponible : conservez des copies indépendantes des informations importantes.</p>
+        <p>En connectant Google Drive, vous synchronisez votre document avec <code>textbook-data.json</code> dans le dossier caché <code>appDataFolder</code>, via la seule autorisation OAuth <code>drive.appdata</code>. Cela ne donne pas accès à vos fichiers Drive ordinaires. Les modifications hors ligne restent locales jusqu’à une synchronisation réussie ; une nouvelle autorisation peut être nécessaire.</p>
+        <p>Aucun serveur exploité par le développeur ne stocke vos documents. Consultez la <a href="./privacy.html#francais">politique de confidentialité</a> pour le stockage, les services Google et la suppression, ainsi que les <a href="./terms.html#francais">conditions d’utilisation</a>.</p>
+      </section>
+    </article>
+  </main>
+  <footer>TextBook · 2026.51.3</footer>
+</body>
+</html>

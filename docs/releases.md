@@ -1,58 +1,92 @@
 # App versions and production releases
 
-The app displays its `package.json` version beside the sync status on every screen size.
-Vite embeds this version at build time. It is independent of the IndexedDB schema
-and document versions; do not change those for an app release.
+The app displays its `package.json` version beside the sync status on every screen
+size. Vite embeds it at build time. App versions are independent of IndexedDB schema
+and document versions: do not change those for a release.
 
-The first version is **1.0.0**. Production deploys only when a `v*` tag is pushed.
-The workflow rejects tags that do not exactly match the package version or use
-the stable `vMAJOR.MINOR.PATCH` format. Pushing `main` alone no longer deploys.
+## Calendar versioning
 
-## One-time GitHub setup
+The current application version is **2026.51.3**, using **YYYY.WW.REVISION**:
+calendar year, ISO week number, and an incrementing release revision within that
+week. This is calendar versioning, not semantic major/minor/patch versioning.
+Use unpadded numeric segments in package versions (for example `2027.3.1`).
 
-1. Commit and merge these changes after manual UI testing.
-2. In **Settings → Pages → Build and deployment**, select **GitHub Actions**.
-3. Keep the existing repository Actions secret `VITE_GOOGLE_CLIENT_ID`.
-4. In **Settings → Environments → github-pages**, allow deployment tags matching
-   `v*` if deployment branch/tag restrictions are enabled.
-5. Optionally add a repository tag ruleset for `v*` to restrict who can create,
-   update, or delete release tags.
+Production deploys only when a `v*` tag is pushed. The existing workflow verifies
+that the tag is numeric `vN.N.N` and exactly matches `package.json`; it does not
+validate calendar dates. Pushing `main` or publishing a GitHub Release alone does
+not deploy.
 
-## First release
+## One-time GitHub and Google setup
 
-Run these commands from the tested release commit on `main`, with a clean working tree:
+1. In **Settings → Pages → Build and deployment**, select **GitHub Actions**.
+2. Keep the existing repository Actions secret `VITE_GOOGLE_CLIENT_ID`. Do not
+   change the client ID or the `drive.appdata` scope for this release.
+3. If **Settings → Environments → github-pages** restricts deployment branches/tags,
+   allow tags matching `v*`. Optionally protect release tags with a repository ruleset.
+4. In the Google OAuth project for the existing client, confirm the production
+   JavaScript origin is the GitHub Pages origin (no `/textbook/` path).
+5. Configure the consent screen's homepage, privacy policy and terms URLs as
+   `https://<pages-host>/textbook/about.html`,
+   `https://<pages-host>/textbook/privacy.html` and
+   `https://<pages-host>/textbook/terms.html`. Substitute the actual Pages hostname;
+   verify domain/branding requirements and production publishing status in Google.
+6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
+   before submitting the public pages for OAuth review.
+
+## Release 2026.51.3
+
+From the reviewed release commit on `main`, with a clean working tree:
 
 ```sh
 npm ci
 npm run lint
+npm test
 npm run build
-git tag -a v1.0.0 -m "Release v1.0.0"
-git push origin main
-git push origin v1.0.0
 ```
 
-The tag push starts the Pages workflow. Confirm both build and deploy jobs succeed.
-You may then publish a GitHub Release from that existing tag; publishing a Release
-is optional and does not trigger a second deployment.
+Manually test guest and connected-account flows, English/French UI links, mobile
+layout, direct legal-page URLs without authentication, and a service-worker update
+from the previous deployed version. Only after approval, commit/merge as needed
+and explicitly run:
+
+```sh
+git tag -a v2026.51.3 -m "Release v2026.51.3"
+git push origin main
+git push origin v2026.51.3
+```
+
+The tag starts verification, lint, tests, production build and Pages deployment.
+Confirm both build and deploy jobs succeed. An optional GitHub Release can use
+that existing tag without triggering another deployment.
 
 ## Subsequent releases
 
-1. Choose a version: patch for fixes, minor for compatible features, major for
-   breaking changes.
-2. Run one of these commands. It updates both package files without creating a commit or tag:
+1. Choose the calendar year/week and next revision for that week.
+2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version patch --no-git-tag-version
-   # Or: npm version minor --no-git-tag-version
-   # Or: npm version major --no-git-tag-version
+   npm version 2026.51.4 --no-git-tag-version
    ```
 
-3. Run lint and build, then manually test the UI.
-4. Commit both `package.json` and `package-lock.json` with the release changes.
-5. Merge to `main`, then tag that exact tested commit using the package version
-   (for example `git tag -a v1.1.0 -m "Release v1.1.0"`).
-6. Push `main`, then push that specific tag. Never move or reuse a published tag.
+3. Update version references/content in the English public pages, their French
+   counterparts in `public/fr/`, and release documentation.
+4. Run lint, tests and build, then manually test the UI and public URLs.
+5. Commit both package files with the release changes and merge to `main`.
+6. Tag that exact tested commit using the package version and push that specific
+   tag. Never move or reuse a published tag.
 
-For a rollback, revert the affected changes and release a new patch version.
-An installed PWA may need to finish its service-worker update and reload before
-showing the new version.
+For rollback, revert the affected changes and release a new calendar revision.
+Installed PWAs may need to finish the service-worker update and reload before
+showing the new version and policy. Production uses VitePWA's generated Workbox
+worker, not `src/sw.ts`. Public HTML and compiled legal-page styles are revisioned
+in its precache; explicit legal URLs are excluded from the SPA navigation fallback.
+Each HTML file contains one language. The public-page helper follows the app's
+`textbook.language` preference (browser language as fallback); French documents live
+under `/textbook/fr/`. With JavaScript disabled, each URL retains its own language.
+The application displays those same documents inside the existing modal: desktop
+text actions are in the header, and mobile icon actions are at the bottom of the
+tab-options menu. Language/theme/embed parameters are ignored for precache matching
+so localized modal documents remain available offline after worker activation.
+`npm run build` and `npm run dev` compile the shared SCSS to ignored
+`public/legal.css`; after editing it during development, rerun
+`npm run build:public-styles`.
