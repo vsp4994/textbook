@@ -128,11 +128,17 @@ const en = {
     'IndexedDB is unavailable. Changes only survive while this page stays open.',
 
   'sync.error.unreachable':
-    'Google Drive could not be reached. Your changes are saved locally.',
+    'Google Drive could not be reached. You can continue working locally.',
+  'sync.error.authorizationRequired': 'Google authorization is required.',
+  'sync.error.wrongAccount':
+    'Google authorized a different account. Reconnect and select the Google account that owns this document.',
+  'sync.error.permissionDenied': 'Google Drive denied access. Check this account’s Drive permissions and try again.',
+  'sync.error.localWrite':
+    'Google Drive sync could not be saved to IndexedDB. Keep this tab open and retry.',
   'sync.error.failed': 'Google Drive sync failed.',
   'sync.error.authFailed': 'Google authorization failed.',
   'sync.error.changedRepeatedly':
-    'Google Drive changed repeatedly during sync. The app kept local data and will retry.',
+    'Google Drive changed repeatedly during sync. Local data was kept; retry sync.',
   'sync.error.driveDataCorrupt':
     'The Google Drive data file is invalid or corrupted. Local data was not replaced.',
   'sync.error.reconnectRequired':
@@ -333,11 +339,17 @@ const fr: Dictionary = {
     'IndexedDB est indisponible. Les modifications ne durent que tant que cette page est ouverte.',
 
   'sync.error.unreachable':
-    'Google Drive est inaccessible. Vos modifications sont enregistrées localement.',
+    'Google Drive est inaccessible. Vous pouvez continuer à travailler localement.',
+  'sync.error.authorizationRequired': 'Une autorisation Google est requise.',
+  'sync.error.wrongAccount':
+    'Google a autorisé un autre compte. Reconnectez-vous et sélectionnez le compte Google propriétaire de ce document.',
+  'sync.error.permissionDenied': 'Google Drive a refusé l’accès. Vérifiez les autorisations Drive de ce compte et réessayez.',
+  'sync.error.localWrite':
+    'La synchronisation Google Drive n’a pas pu être enregistrée dans IndexedDB. Gardez cet onglet ouvert et réessayez.',
   'sync.error.failed': 'Échec de la synchronisation avec Google Drive.',
   'sync.error.authFailed': 'Échec de l’autorisation Google.',
   'sync.error.changedRepeatedly':
-    'Google Drive a changé plusieurs fois pendant la synchronisation. L’application a conservé les données locales et réessaiera.',
+    'Google Drive a changé plusieurs fois pendant la synchronisation. Les données locales ont été conservées. Réessayez la synchronisation.',
   'sync.error.driveDataCorrupt':
     'Le fichier de données Google Drive est invalide ou corrompu. Les données locales n’ont pas été remplacées.',
   'sync.error.reconnectRequired':

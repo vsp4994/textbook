@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as dbStorage from '../indexedDbStorage';
 import { ACTIVE_USER_STORAGE_KEY, GUEST_DOC_ID_KEY, STARRED_LIST_ID, type AppDocument } from '../types';
-import { mergeDocuments } from '../sync/documentMerge';
-import { createEmptyDocument, migrateDocument } from '../utils/documentUtils';
+import { documentsHaveSameContent, mergeDocuments } from '../sync/documentMerge';
+import { createEmptyDocument, isAppDocument, migrateDocument } from '../utils/documentUtils';
 
-export interface ApplySyncResult {
-  document: AppDocument;
-  hasPendingLocalChanges: boolean;
-}
+const LOCAL_SYNC_WRITE_ERROR = 'Google Drive sync could not be saved to IndexedDB. Keep this tab open and retry.';
+const MAX_ADOPTION_ATTEMPTS = 3;
 
 export interface UseDocumentReturn {
   doc: AppDocument | null;
@@ -18,13 +16,15 @@ export interface UseDocumentReturn {
   setActiveListId: (id: string) => void;
   updateDocument: (updatedDocument: AppDocument, isUserAction?: boolean) => void;
   getCurrentDocument: () => AppDocument | null;
-  setUserDocument: (userId: string, document: AppDocument) => Promise<void>;
+  getDocumentOwner: () => string | null;
   applySyncResult: (
     userId: string,
     syncStartDocument: AppDocument,
-    syncedDocument: AppDocument
-  ) => Promise<ApplySyncResult>;
-  resetAfterLogout: () => Promise<void>;
+    syncedDocument: AppDocument,
+    remoteFileId: string,
+    isSyncBaseCurrent: boolean
+  ) => Promise<void>;
+  resetAfterLogout: (userId: string, syncedDocument: AppDocument) => Promise<boolean>;
 }
 
 const getStoredActiveUserId = (): string | null => {
@@ -35,16 +35,17 @@ const getStoredActiveUserId = (): string | null => {
   }
 };
 
-const setStoredActiveUserId = (userId: string | null) => {
+const setStoredActiveUserId = (userId: string | null): boolean => {
   try {
     if (userId) {
       localStorage.setItem(ACTIVE_USER_STORAGE_KEY, userId);
-      return;
+      return true;
     }
 
     localStorage.removeItem(ACTIVE_USER_STORAGE_KEY);
+    return true;
   } catch {
-    // IndexedDB remains authoritative if localStorage is unavailable.
+    return false;
   }
 };
 
@@ -57,6 +58,7 @@ export const useDocument = (): UseDocumentReturn => {
 
   const docRef = useRef<AppDocument | null>(null);
   const ownerUserIdRef = useRef<string | null>(null);
+  const persistedDocumentRef = useRef<AppDocument | null>(null);
 
   // Active-list navigation is in-memory state: the Starred view lives at the
   // synthetic STARRED_LIST_ID, which is never persisted on the document, so it
@@ -109,53 +111,72 @@ export const useDocument = (): UseDocumentReturn => {
       ? await dbStorage.saveUserDocument(userId, document)
       : await dbStorage.saveGuestDocument(document);
 
-    setIsDbAvailable(saved || dbStorage.getDbAvailability());
+    if (docRef.current === document) {
+      if (saved) persistedDocumentRef.current = document;
+      setIsDbAvailable(saved);
+    }
   }, []);
 
   useEffect(() => {
+    let isCancelled = false;
     const loadApp = async () => {
+      const storedUserId = getStoredActiveUserId();
       try {
         const db = await dbStorage.initDB();
-        setIsDbAvailable(db !== null);
-
-        const storedUserId = getStoredActiveUserId();
         const storedDocument = storedUserId
           ? await dbStorage.loadUserDocument(storedUserId)
           : await dbStorage.loadGuestDocument();
+        const recoveryBase = storedUserId && !storedDocument
+          ? await dbStorage.loadSyncBase(storedUserId)
+          : null;
 
-        const initialDocument = migrateDocument(storedDocument ?? createEmptyDocument());
+        if (isCancelled) return;
+        const initialDocument = migrateDocument(
+          storedDocument ?? (isAppDocument(recoveryBase) ? recoveryBase : createEmptyDocument())
+        );
 
         ownerUserIdRef.current = storedUserId;
         setOwnerUserId(storedUserId);
         setDocumentState(initialDocument);
+        setIsDbAvailable(db !== null);
 
         // Always persist the migrated (canonical) document on load so legacy fields
         // (`text`, `depth`, `listItems`, `isList`, `collapsed`...) are scrubbed from
         // local storage too — otherwise stale data lingers in IndexedDB until the
         // next edit or sync rewrites it.
         await persistDocument(initialDocument, storedUserId);
+      } catch {
+        if (!isCancelled) {
+          // A failed read is not an empty document. Do not write defaults over it.
+          ownerUserIdRef.current = storedUserId;
+          setOwnerUserId(storedUserId);
+          setIsDbAvailable(false);
+        }
       } finally {
-        setIsLoading(false);
+        if (!isCancelled) setIsLoading(false);
       }
     };
 
     void loadApp();
+    return () => { isCancelled = true; };
   }, [persistDocument, setDocumentState]);
 
   const updateDocument = useCallback(
     (updatedDocument: AppDocument, isUserAction = true) => {
       const currentDocument = docRef.current;
+      if (!currentDocument) return;
       // This is also an in-memory revision guard. Increment for UI-only persisted changes too
       // so an in-flight sync can never replace a newer local state snapshot.
       const nextVersion =
-        (currentDocument?.syncMetadata.documentVersion ?? updatedDocument.syncMetadata.documentVersion) + 1;
+        currentDocument.syncMetadata.documentVersion + 1;
 
       const finalDocument: AppDocument = {
         ...updatedDocument,
         updatedAt: isUserAction ? new Date().toISOString() : updatedDocument.updatedAt,
         syncMetadata: {
           ...updatedDocument.syncMetadata,
-          isDirty: isUserAction ? true : updatedDocument.syncMetadata.isDirty,
+          isDirty: isUserAction || currentDocument.syncMetadata.isDirty ||
+            !documentsHaveSameContent(currentDocument, updatedDocument),
           documentVersion: nextVersion,
         },
       };
@@ -167,81 +188,140 @@ export const useDocument = (): UseDocumentReturn => {
   );
 
   const getCurrentDocument = useCallback(() => docRef.current, []);
-
-  const setUserDocument = useCallback(
-    async (userId: string, document: AppDocument) => {
-      const migratedDocument = migrateDocument(document);
-
-      ownerUserIdRef.current = userId;
-      setOwnerUserId(userId);
-      setStoredActiveUserId(userId);
-      setDocumentState(migratedDocument);
-      // Landing on a different account is a deliberate context switch: always
-      // navigate to that account's own last-active list, even if the previous
-      // user was on the synthetic Starred view.
-      updateActiveListId(migratedDocument.activeListId || migratedDocument.lists[0]?.id || '');
-      await persistDocument(migratedDocument, userId);
-    },
-    [persistDocument, setDocumentState, updateActiveListId]
-  );
+  const getDocumentOwner = useCallback(() => ownerUserIdRef.current, []);
 
   const applySyncResult = useCallback(
     async (
       userId: string,
       syncStartDocument: AppDocument,
-      syncedDocument: AppDocument
-    ): Promise<ApplySyncResult> => {
-      if (ownerUserIdRef.current !== userId) {
-        return { document: syncedDocument, hasPendingLocalChanges: false };
+      syncedDocument: AppDocument,
+      remoteFileId: string,
+      isSyncBaseCurrent: boolean
+    ): Promise<void> => {
+      const ownerUserId = ownerUserIdRef.current;
+      if (ownerUserId !== null && ownerUserId !== userId) {
+        throw new Error('The active document owner changed during sync.');
+      }
+
+      const syncBase: AppDocument = {
+        ...syncedDocument,
+        syncMetadata: { ...syncedDocument.syncMetadata, remoteFileId },
+      };
+      const documentWithLatestEdits = (latestDocument: AppDocument): AppDocument => {
+        if (latestDocument === syncStartDocument) return syncedDocument;
+
+        // The sync result may have a freshly generated timestamp even though
+        // these edits were made after the snapshot that went up to Drive.
+        const merged = mergeDocuments(syncStartDocument, latestDocument, syncedDocument, {
+          preferLocalOnConflict: true,
+        });
+        return {
+          ...merged,
+          syncMetadata: {
+            ...syncedDocument.syncMetadata,
+            documentVersion: merged.syncMetadata.documentVersion,
+            isDirty: !documentsHaveSameContent(merged, syncedDocument),
+          },
+        };
+      };
+      const saveSnapshot = async (document: AppDocument) => {
+        const saved = await dbStorage.saveUserSyncSnapshot(userId, document, syncBase);
+        if (!saved) {
+          setIsDbAvailable(false);
+          throw new Error(LOCAL_SYNC_WRITE_ERROR);
+        }
+
+        persistedDocumentRef.current = document;
+        setIsDbAvailable(true);
+      };
+
+      if (ownerUserId === null) {
+        // Keep guest ownership until adoption is durable, including edits made
+        // during the write. A busy guest can retry without losing their local copy.
+        for (let attempt = 0; attempt < MAX_ADOPTION_ATTEMPTS; attempt += 1) {
+          const guestDocument = docRef.current;
+          if (!guestDocument) break;
+          const adoptedDocument = documentWithLatestEdits(guestDocument);
+          await saveSnapshot(adoptedDocument);
+          if (docRef.current !== guestDocument) continue;
+
+          if (!setStoredActiveUserId(userId)) {
+            throw new Error('The active Google account could not be saved in this browser. Your guest document was kept.');
+          }
+          ownerUserIdRef.current = userId;
+          setOwnerUserId(userId);
+          setDocumentState(adoptedDocument);
+          updateActiveListId(adoptedDocument.activeListId);
+          const cleanupResults = await Promise.all([
+            dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY),
+            dbStorage.deleteLegacyDocument(),
+          ]);
+          if (cleanupResults.some((deleted) => !deleted)) {
+            throw new Error('Google Drive is connected, but the old guest copy could not be removed from IndexedDB.');
+          }
+          return;
+        }
+        throw new Error('The guest document changed during sign-in. Finish editing, then retry Google Drive.');
       }
 
       const latestDocument = docRef.current;
-      if (!latestDocument) {
-        await setUserDocument(userId, syncedDocument);
-        return { document: syncedDocument, hasPendingLocalChanges: false };
-      }
+      if (!latestDocument) throw new Error('The local document is unavailable. Reload the app before syncing.');
 
-      const didDocumentChangeDuringSync =
-        latestDocument.syncMetadata.documentVersion !== syncStartDocument.syncMetadata.documentVersion ||
-        latestDocument.updatedAt !== syncStartDocument.updatedAt;
+      const canSkipLocalWrite =
+        isSyncBaseCurrent && persistedDocumentRef.current === latestDocument &&
+        !latestDocument.syncMetadata.isDirty &&
+        latestDocument.syncMetadata.remoteRevision === syncedDocument.syncMetadata.remoteRevision &&
+        documentsHaveSameContent(latestDocument, syncedDocument);
+      if (canSkipLocalWrite) return;
 
-      if (!didDocumentChangeDuringSync) {
-        setDocumentState(syncedDocument);
-        await persistDocument(syncedDocument, userId);
-        return { document: syncedDocument, hasPendingLocalChanges: false };
-      }
-
-      // Preserve edits made while the network request was running.
-      const mergedWithInFlightEdits = mergeDocuments(
-        syncStartDocument,
-        latestDocument,
-        syncedDocument
-      );
-
-      setDocumentState(mergedWithInFlightEdits);
-      await persistDocument(mergedWithInFlightEdits, userId);
-
-      return { document: mergedWithInFlightEdits, hasPendingLocalChanges: true };
+      const nextDocument = documentWithLatestEdits(latestDocument);
+      // Make merged content available while the transaction runs, but keep the
+      // last durable sync metadata until both the document and base are committed.
+      const pendingDocument: AppDocument = {
+        ...nextDocument,
+        syncMetadata: {
+          ...nextDocument.syncMetadata,
+          lastSyncedAt: latestDocument.syncMetadata.lastSyncedAt,
+          remoteRevision: latestDocument.syncMetadata.remoteRevision,
+        },
+      };
+      setDocumentState(pendingDocument);
+      await saveSnapshot(nextDocument);
+      if (docRef.current === pendingDocument) setDocumentState(nextDocument);
     },
-    [persistDocument, setDocumentState, setUserDocument]
+    [setDocumentState, updateActiveListId]
   );
 
-  const resetAfterLogout = useCallback(async () => {
+  const resetAfterLogout = useCallback(async (userId: string, syncedDocument: AppDocument) => {
     const emptyGuestDocument = createEmptyDocument();
+    const syncBase = await dbStorage.loadSyncBase(userId);
+    if (!syncBase) return false;
+    const canReset = () => ownerUserIdRef.current === userId && docRef.current === syncedDocument;
+    const didReset = await dbStorage.resetAccountDocuments(userId, emptyGuestDocument, canReset);
+    if (!didReset) {
+      if (canReset()) setIsDbAvailable(false);
+      return false;
+    }
+
+    if (!canReset() || !setStoredActiveUserId(null)) {
+      // An edit can arrive between the last transaction request and commit.
+      // Its normal write is queued after the reset; restore the merge base too.
+      const latestDocument = docRef.current;
+      if (latestDocument) {
+        const saved = await dbStorage.saveUserSyncSnapshot(userId, latestDocument, syncBase);
+        if (!saved) setIsDbAvailable(false);
+      }
+      return false;
+    }
 
     ownerUserIdRef.current = null;
     setOwnerUserId(null);
-    setStoredActiveUserId(null);
+    persistedDocumentRef.current = emptyGuestDocument;
     setDocumentState(emptyGuestDocument);
-    // Logging out starts a fresh guest session, so leave the (now empty)
-    // Starred view and land on the guest home instead.
     updateActiveListId('');
-
-    // Remove any previous guest content so another person on the same device cannot see it.
-    await dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY);
-    await dbStorage.deleteLegacyDocument();
-    await persistDocument(emptyGuestDocument, null);
-  }, [persistDocument, setDocumentState, updateActiveListId]);
+    setIsDbAvailable(true);
+    return true;
+  }, [setDocumentState, updateActiveListId]);
 
   return {
     doc,
@@ -252,7 +332,7 @@ export const useDocument = (): UseDocumentReturn => {
     setActiveListId: updateActiveListId,
     updateDocument,
     getCurrentDocument,
-    setUserDocument,
+    getDocumentOwner,
     applySyncResult,
     resetAfterLogout,
   };

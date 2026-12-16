@@ -11,9 +11,11 @@ export class GoogleApiError extends Error {
   }
 }
 
+export class GoogleNetworkError extends Error {}
+
 export interface GoogleApiServiceOptions {
   getAccessToken: () => string | null;
-  onUnauthorized: () => void;
+  onUnauthorized: (accessToken: string) => void;
 }
 
 export interface GoogleApiService {
@@ -32,17 +34,20 @@ export const createGoogleApiService = ({
   const request = async (url: string, init: RequestInit = {}): Promise<Response> => {
     const accessToken = getAccessToken();
     if (!accessToken) {
-      onUnauthorized();
       throw new GoogleApiError('Google authorization is required.', 401, '');
     }
 
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${accessToken}`);
 
-    const response = await fetch(url, { ...init, headers });
+    const response = await fetch(url, { cache: 'no-store', ...init, headers }).catch((error: unknown) => {
+      throw new GoogleNetworkError('Google Drive could not be reached. You can continue working locally.', {
+        cause: error,
+      });
+    });
 
     if (response.status === 401) {
-      onUnauthorized();
+      onUnauthorized(accessToken);
     }
 
     if (!response.ok) {

@@ -174,10 +174,17 @@ const mergeTodoList: MergeEntity<TodoList> = (
 export const mergeDocuments = (
   base: AppDocument | null,
   local: AppDocument,
-  remote: AppDocument
+  remote: AppDocument,
+  { preferLocalOnConflict = false } = {}
 ): AppDocument => {
   const hasBase = base !== null;
-  const preferLocal = parseTime(local.updatedAt) >= parseTime(remote.updatedAt);
+  let preferLocal = preferLocalOnConflict || parseTime(local.updatedAt) >= parseTime(remote.updatedAt);
+  if (base) {
+    const localChanged = !documentsHaveSameContent(local, base);
+    const remoteChanged = !documentsHaveSameContent(remote, base);
+    // When just one side changed, its ordering should win even with clock skew.
+    if (localChanged !== remoteChanged) preferLocal = localChanged;
+  }
   const lists = mergeById(base?.lists, local.lists, remote.lists, hasBase, preferLocal, mergeTodoList);
 
   const preferredActiveListId = chooseValue(

@@ -9,24 +9,31 @@ import {
   useState,
 } from 'react';
 /* eslint-disable react-refresh/only-export-components */
-import { createGoogleApiService } from '../api/googleApiService';
-import { createGoogleAuthSession } from '../auth/googleAuth';
+import { createGoogleApiService, GoogleApiError, GoogleNetworkError } from '../api/googleApiService';
+import {
+  createGoogleAuthSession,
+  loadRememberedDriveUser,
+  saveRememberedDriveUser,
+} from '../auth/googleAuth';
 import { createGoogleDriveSyncService } from '../googleDriveSync';
 import * as dbStorage from '../indexedDbStorage';
 import type { UseDocumentReturn } from '../hooks/useDocument';
-import { GUEST_DOC_ID_KEY, type AppDocument, type DriveUser, type SyncStatus } from '../types';
-import { createEmptyDocument, markDocumentSynced } from '../utils/documentUtils';
-import { documentsHaveSameContent, mergeDocuments } from './documentMerge';
+import type { DriveUser, SyncStatus } from '../types';
+import { migrateDocument } from '../utils/documentUtils';
+import { mergeDocuments } from './documentMerge';
+import { syncAgainstRemote } from './syncAgainstRemote';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID;
 const SYNC_DEBOUNCE_MS = 1500;
-const MAX_REMOTE_RETRIES = 3;
+const MAX_LOGOUT_ATTEMPTS = 3;
+const FINAL_SYNC_ERROR = 'Reconnect Google Drive and complete the final sync before signing out.';
 
 interface DriveSyncContextValue {
   status: SyncStatus;
   errorMessage: string | null;
   currentUser: DriveUser | null;
-  isConnected: boolean;
+  rememberedUser: DriveUser | null;
+  hasAccount: boolean;
   connect: () => Promise<boolean>;
   syncNow: () => Promise<boolean>;
   logout: () => Promise<boolean>;
@@ -38,193 +45,117 @@ type DriveSyncProviderProps = PropsWithChildren<{
   document: UseDocumentReturn;
 }>;
 
-interface RemoteSyncResult {
-  syncedDocument: AppDocument;
-}
-
 export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps) => {
-  const [status, setStatus] = useState<SyncStatus>(
-    document.ownerUserId ? 'reauth-required' : 'local-only'
-  );
+  const { applySyncResult, doc, getCurrentDocument, getDocumentOwner, isLoading, ownerUserId, resetAfterLogout } = document;
+  const [status, setStatus] = useState<SyncStatus>('local-only');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<DriveUser | null>(null);
+  const [rememberedUser, setRememberedUser] = useState<DriveUser | null>(null);
+  const [authSession] = useState(() => createGoogleAuthSession(GOOGLE_CLIENT_ID));
+  const [driveService] = useState(() => createGoogleDriveSyncService(createGoogleApiService({
+    getAccessToken: authSession.getAccessToken,
+    onUnauthorized: authSession.invalidateAccessToken,
+  })));
 
   const syncPromiseRef = useRef<Promise<boolean> | null>(null);
-  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasStartedRef = useRef(false);
+  const isConnectingRef = useRef(false);
+  const isLoggingOutRef = useRef(false);
+  const shouldSelectAccountRef = useRef(false);
 
-  const authSessionRef = useRef(createGoogleAuthSession(GOOGLE_CLIENT_ID));
-  const apiServiceRef = useRef<ReturnType<typeof createGoogleApiService> | null>(null);
-  const driveServiceRef = useRef<ReturnType<typeof createGoogleDriveSyncService> | null>(null);
-
-  const isNetworkError = (error: unknown): boolean =>
-    error instanceof TypeError ||
-    (error instanceof DOMException && error.name === 'NetworkError');
-
-  useEffect(() => {
-    apiServiceRef.current = createGoogleApiService({
-      getAccessToken: () => authSessionRef.current.getAccessToken(),
-      onUnauthorized: () => {
-        setStatus('reauth-required');
-      },
-    });
-    driveServiceRef.current = createGoogleDriveSyncService(apiServiceRef.current);
+  const requireAuthorization = useCallback((hasOwner: boolean, message: string | null = null) => {
+    setCurrentUser(null);
+    setStatus(hasOwner ? 'reauth-required' : 'local-only');
+    setErrorMessage(message);
   }, []);
-
-  const updateStatus = useCallback((nextStatus: SyncStatus) => {
-    setStatus(nextStatus);
-  }, []);
-
-  const syncAgainstRemote = useCallback(
-    async (userId: string, localDocument: AppDocument): Promise<RemoteSyncResult> => {
-      const driveService = driveServiceRef.current;
-      if (!driveService) {
-        throw new Error('Drive service not initialized');
-      }
-
-      const syncBase = await dbStorage.loadSyncBase(userId);
-
-      for (let attempt = 0; attempt < MAX_REMOTE_RETRIES; attempt += 1) {
-        const remoteFiles = await driveService.findFiles();
-        const remoteMetadata = remoteFiles[0] ?? null;
-
-        if (!remoteMetadata) {
-          const uploadCandidate = markDocumentSynced(localDocument, '');
-          const uploadedMetadata = await driveService.uploadFile(uploadCandidate, null);
-          return {
-            syncedDocument: markDocumentSynced(uploadCandidate, uploadedMetadata.version),
-          };
-        }
-
-        const remoteDocuments = await Promise.all(
-          remoteFiles.map((file) => driveService.downloadFile(file.id))
-        );
-        const primaryRemoteDocument = remoteDocuments[0];
-        if (!primaryRemoteDocument) continue;
-
-        // If an older app/device ever created duplicate appData files, fold them into the
-        // newest file non-destructively instead of silently ignoring potentially valid data.
-        const combinedRemoteDocument = remoteDocuments
-          .slice(1)
-          .reduce(
-            (combined, duplicate) => mergeDocuments(null, duplicate, combined),
-            primaryRemoteDocument
-          );
-
-        const mergedDocument = mergeDocuments(syncBase, localDocument, combinedRemoteDocument);
-
-        if (documentsHaveSameContent(mergedDocument, primaryRemoteDocument)) {
-          return {
-            syncedDocument: markDocumentSynced(mergedDocument, remoteMetadata.version),
-          };
-        }
-
-        // Re-check immediately before PATCH. If another device changed Drive while we were
-        // merging, restart from its newest content instead of overwriting it.
-        const latestMetadata = await driveService.getFileMetadata(remoteMetadata.id);
-        if (latestMetadata.version !== remoteMetadata.version) continue;
-
-        const uploadCandidate = markDocumentSynced(mergedDocument, remoteMetadata.version);
-        const uploadedMetadata = await driveService.uploadFile(uploadCandidate, remoteMetadata.id);
-
-        return {
-          syncedDocument: markDocumentSynced(uploadCandidate, uploadedMetadata.version),
-        };
-      }
-
-      throw new Error('Google Drive changed repeatedly during sync. The app kept local data and will retry.');
-    },
-    []
-  );
 
   const performSync = useCallback(async (): Promise<boolean> => {
-
-    if (!authSessionRef.current.hasValidAccessToken()) {
-      updateStatus(document.ownerUserId ? 'reauth-required' : 'local-only');
+    const originalOwnerUserId = getDocumentOwner();
+    if (!authSession.hasValidAccessToken()) {
+      requireAuthorization(originalOwnerUserId !== null);
+      return false;
+    }
+    if (!navigator.onLine) {
+      setStatus('offline');
       return false;
     }
 
-    const originalOwnerUserId = document.ownerUserId;
-    const originalDocument = document.getCurrentDocument();
-    if (!originalDocument) return false;
+    const originalDocument = getCurrentDocument();
+    if (!originalDocument) {
+      setStatus('error');
+      setErrorMessage('The local document is unavailable. Reload the app before syncing.');
+      return false;
+    }
 
-    updateStatus('syncing');
+    setStatus('syncing');
     setErrorMessage(null);
 
     try {
-      if (!driveServiceRef.current) {
-        throw new Error('Drive service not initialized');
+      const authenticatedUser = await driveService.getCurrentUser();
+      if (originalOwnerUserId !== null && originalOwnerUserId !== authenticatedUser.id) {
+        authSession.clearAccessToken();
+        shouldSelectAccountRef.current = true;
+        requireAuthorization(true, 'Google authorized a different account. Reconnect and select the Google account that owns this document.');
+        return false;
       }
+      shouldSelectAccountRef.current = false;
 
-      const authenticatedUser = await driveServiceRef.current.getCurrentUser();
-      setCurrentUser(authenticatedUser);
+      // A guest may already have local data for the account they explicitly chose.
+      const storedUserDocument = originalOwnerUserId === null
+        ? await dbStorage.loadUserDocument(authenticatedUser.id)
+        : null;
+      const localDocument = storedUserDocument
+        ? mergeDocuments(null, originalDocument, migrateDocument(storedUserDocument))
+        : originalDocument;
 
-      const storedUserDocument = await dbStorage.loadUserDocument(authenticatedUser.id);
+      const rememberVerifiedUser = () => {
+        setCurrentUser(authenticatedUser);
+        if (authenticatedUser.emailAddress) {
+          saveRememberedDriveUser(authenticatedUser);
+          setRememberedUser(authenticatedUser);
+        }
+      };
+      if (originalOwnerUserId !== null) rememberVerifiedUser();
 
-      let localDocument: AppDocument;
-      if (originalOwnerUserId === authenticatedUser.id) {
-        localDocument = originalDocument;
-      } else if (originalOwnerUserId === null) {
-        localDocument = storedUserDocument
-          ? mergeDocuments(null, originalDocument, storedUserDocument)
-          : originalDocument;
-      } else {
-        // Account changed: never merge another user's local document into this account.
-        localDocument = storedUserDocument ?? createEmptyDocument();
-      }
-
-      const { syncedDocument } = await syncAgainstRemote(authenticatedUser.id, localDocument);
-
-      await dbStorage.saveSyncBase(authenticatedUser.id, syncedDocument);
-
-      let hasPendingLocalChanges = false;
-
-      if (originalOwnerUserId === authenticatedUser.id) {
-        const applied = await document.applySyncResult(
+      const syncBase = await dbStorage.loadSyncBase(authenticatedUser.id);
+      const result = await syncAgainstRemote(driveService, localDocument, syncBase);
+      try {
+        await applySyncResult(
           authenticatedUser.id,
           originalDocument,
-          syncedDocument
+          result.syncedDocument,
+          result.remoteFileId,
+          result.isSyncBaseCurrent
         );
-        hasPendingLocalChanges = applied.hasPendingLocalChanges;
-      } else if (originalOwnerUserId === null) {
-        const latestGuestDocument = document.getCurrentDocument() ?? originalDocument;
-        const didGuestChangeDuringSync =
-          latestGuestDocument.syncMetadata.documentVersion !==
-          originalDocument.syncMetadata.documentVersion ||
-          latestGuestDocument.updatedAt !== originalDocument.updatedAt;
-
-        const documentToAdopt = didGuestChangeDuringSync
-          ? mergeDocuments(originalDocument, latestGuestDocument, syncedDocument)
-          : syncedDocument;
-
-        hasPendingLocalChanges = documentToAdopt.syncMetadata.isDirty;
-        await document.setUserDocument(authenticatedUser.id, documentToAdopt);
-        await dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY);
-        await dbStorage.deleteLegacyDocument();
-      } else {
-        await document.setUserDocument(authenticatedUser.id, syncedDocument);
+      } finally {
+        if (originalOwnerUserId === null && getDocumentOwner() === authenticatedUser.id) {
+          rememberVerifiedUser();
+        }
       }
 
-      updateStatus(hasPendingLocalChanges ? 'syncing' : 'synced');
+      setStatus(getCurrentDocument()?.syncMetadata.isDirty ? 'syncing' : 'synced');
       return true;
     } catch (error: unknown) {
-      if (isNetworkError(error)) {
-        setErrorMessage(
-          'Google Drive could not be reached. Your changes are saved locally.'
-        );
-        updateStatus('offline');
+      if (error instanceof GoogleApiError && error.status === 401) {
+        requireAuthorization(getDocumentOwner() !== null, 'Google authorization is required.');
         return false;
       }
 
-      const message =
-        error instanceof Error ? error.message : 'Google Drive sync failed.';
+      if (error instanceof GoogleNetworkError) {
+        setErrorMessage(error.message);
+        setStatus('offline');
+        return false;
+      }
 
-      setErrorMessage(message);
-      updateStatus('error');
+      setErrorMessage(error instanceof GoogleApiError && error.status === 403
+        ? 'Google Drive denied access. Check this account’s Drive permissions and try again.'
+        : error instanceof Error ? error.message : 'Google Drive sync failed.');
+      setStatus('error');
       return false;
     }
-  }, [document, syncAgainstRemote, updateStatus]);
+  }, [applySyncResult, authSession, driveService, getCurrentDocument, getDocumentOwner, requireAuthorization]);
 
-  const syncNow = useCallback(async (): Promise<boolean> => {
+  const runSync = useCallback(async (): Promise<boolean> => {
     if (syncPromiseRef.current) return syncPromiseRef.current;
 
     const syncPromise = performSync().finally(() => {
@@ -235,145 +166,158 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     return syncPromise;
   }, [performSync]);
 
+  const syncNow = useCallback(async (): Promise<boolean> => {
+    if (isConnectingRef.current || isLoggingOutRef.current) return false;
+    return runSync();
+  }, [runSync]);
+
   const connect = useCallback(async (): Promise<boolean> => {
+    if (isConnectingRef.current || isLoggingOutRef.current || isLoading) return false;
+    if (syncPromiseRef.current) return syncPromiseRef.current;
+    if (!getCurrentDocument()) {
+      setStatus('error');
+      setErrorMessage('The local document is unavailable. Reload the app before syncing.');
+      return false;
+    }
+
+    const owner = getDocumentOwner();
+    isConnectingRef.current = true;
     setErrorMessage(null);
-    updateStatus('connecting');
+    setStatus('connecting');
 
     try {
-      await authSessionRef.current.requestAccess(document.ownerUserId === null);
-      return await syncNow();
+      const account = rememberedUser?.id === owner
+        ? rememberedUser
+        : owner && loadRememberedDriveUser(owner);
+      // GIS must be invoked synchronously from the click, before awaiting other work.
+      const emailAddress = !shouldSelectAccountRef.current && account ? account.emailAddress : undefined;
+      await authSession.requestAccess(emailAddress);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Google authorization failed.';
-      setErrorMessage(message);
-      updateStatus(document.ownerUserId ? 'reauth-required' : 'local-only');
+      requireAuthorization(owner !== null, message);
       return false;
+    } finally {
+      isConnectingRef.current = false;
     }
-  }, [document.ownerUserId, syncNow, updateStatus]);
+    return runSync();
+  }, [authSession, getCurrentDocument, getDocumentOwner, isLoading, rememberedUser, requireAuthorization, runSync]);
 
   const logout = useCallback(async (): Promise<boolean> => {
-    const userId = document.ownerUserId;
+    if (isConnectingRef.current || isLoggingOutRef.current || isLoading) return false;
+    const userId = getDocumentOwner();
     if (!userId) return true;
 
-    if (!authSessionRef.current.hasValidAccessToken()) {
-      updateStatus('reauth-required');
-      setErrorMessage(
-        'Reconnect Google Drive and complete the final sync before signing out.'
-      );
-      return false;
-    }
+    isLoggingOutRef.current = true;
+    try {
+      for (let attempt = 0; attempt < MAX_LOGOUT_ATTEMPTS; attempt += 1) {
+        if (!(await runSync())) break;
+        const latestDocument = getCurrentDocument();
+        if (!latestDocument || latestDocument.syncMetadata.isDirty) continue;
 
-    // A manual logout is destructive locally, so require a confirmed final Drive sync first.
-    let didCompleteFinalSync = false;
+        if (!(await resetAfterLogout(userId, latestDocument))) {
+          if (getCurrentDocument() !== latestDocument) continue;
+          setStatus('error');
+          setErrorMessage('IndexedDB could not clear the local account. Retry sync before signing out.');
+          return false;
+        }
 
-    for (let attempt = 0; attempt < MAX_REMOTE_RETRIES; attempt += 1) {
-      const didSync = await syncNow();
-      const latestDocument = document.getCurrentDocument();
-
-      if (!didSync || !latestDocument) break;
-
-      if (!latestDocument.syncMetadata.isDirty) {
-        didCompleteFinalSync = true;
-        break;
+        authSession.clearAccessToken();
+        saveRememberedDriveUser(null);
+        setRememberedUser(null);
+        requireAuthorization(false);
+        return true;
       }
-    }
 
-    if (!didCompleteFinalSync) {
-      setErrorMessage(
-        'Reconnect Google Drive and complete the final sync before signing out.'
-      );
+      // Preserve reauth/offline status; if edits kept arriving, leave a retry action.
+      setStatus((previous) => previous === 'syncing' || previous === 'synced' ? 'error' : previous);
+      setErrorMessage(FINAL_SYNC_ERROR);
       return false;
+    } catch {
+      setStatus('error');
+      setErrorMessage(FINAL_SYNC_ERROR);
+      return false;
+    } finally {
+      isLoggingOutRef.current = false;
     }
-
-    await dbStorage.deleteUserDocument(userId);
-    await dbStorage.deleteSyncBase(userId);
-
-    authSessionRef.current.clearAccessToken();
-    setCurrentUser(null);
-
-    await document.resetAfterLogout();
-
-    updateStatus('local-only');
-    setErrorMessage(null);
-
-    return true;
-  }, [document, syncNow, updateStatus]);
+  }, [authSession, getCurrentDocument, getDocumentOwner, isLoading, requireAuthorization, resetAfterLogout, runSync]);
 
   useEffect(() => {
-    const handleOnline = () => {
-      if (!document.ownerUserId) {
-        updateStatus('local-only');
-        return;
-      }
+    if (isLoading) return;
 
-      if (!authSessionRef.current.hasValidAccessToken()) {
-        updateStatus('reauth-required');
-        return;
-      }
-
-      if (document.getCurrentDocument()?.syncMetadata.isDirty) {
-        void syncNow();
-      } else {
-        updateStatus('synced');
-      }
+    const checkRemote = () => {
+      if (getDocumentOwner()) void syncNow();
     };
-
+    const handleVisibility = () => {
+      if (window.document.visibilityState === 'visible') checkRemote();
+    };
     const handleOffline = () => {
-      if (document.ownerUserId) updateStatus('offline');
+      if (!getDocumentOwner() || isConnectingRef.current || isLoggingOutRef.current) return;
+      if (!authSession.hasValidAccessToken()) {
+        if (!syncPromiseRef.current) requireAuthorization(true);
+        return;
+      }
+
+      setStatus('offline');
     };
 
-    window.addEventListener('online', handleOnline);
+    if (!hasStartedRef.current) {
+      hasStartedRef.current = true;
+      const owner = getDocumentOwner();
+      if (owner) {
+        // Restore the account only after the local document owner is known.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setRememberedUser(loadRememberedDriveUser(owner));
+        checkRemote();
+      }
+    }
+
+    window.addEventListener('online', checkRemote);
     window.addEventListener('offline', handleOffline);
+    window.document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('online', checkRemote);
       window.removeEventListener('offline', handleOffline);
+      window.document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [document, syncNow, updateStatus]);
+  }, [authSession, getDocumentOwner, isLoading, requireAuthorization, syncNow]);
 
   useEffect(() => {
-    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    if (isLoading || !doc?.syncMetadata.isDirty || !ownerUserId) return;
 
-    const currentDocument = document.doc;
-    if (!currentDocument?.syncMetadata.isDirty || !document.ownerUserId) return;
+    let isCancelled = false;
+    const timer = setTimeout(() => {
+      const syncInProgress = syncPromiseRef.current;
+      if (!syncInProgress) {
+        void syncNow();
+        return;
+      }
 
-    if (!authSessionRef.current.hasValidAccessToken()) {
-      setStatus('reauth-required');
-      return;
-    }
-
-    syncTimerRef.current = setTimeout(() => {
-      void syncNow();
+      void syncInProgress.then((didSync) => {
+        if (didSync && !isCancelled && getCurrentDocument()?.syncMetadata.isDirty) {
+          void syncNow();
+        }
+      });
     }, SYNC_DEBOUNCE_MS);
 
     return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+      isCancelled = true;
+      clearTimeout(timer);
     };
-  }, [document.doc, document.ownerUserId, syncNow]);
-
-  useEffect(() => {
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (!document.ownerUserId) {
-      setStatus('local-only');
-      return;
-    }
-
-    if (!authSessionRef.current.hasValidAccessToken()) {
-      setStatus('reauth-required');
-    }
-    /* eslint-enable react-hooks/set-state-in-effect */
-  }, [document.ownerUserId]);
+  }, [doc, getCurrentDocument, isLoading, ownerUserId, syncNow]);
 
   const value = useMemo<DriveSyncContextValue>(
     () => ({
       status,
       errorMessage,
       currentUser,
-      isConnected: document.ownerUserId !== null,
+      rememberedUser: rememberedUser?.id === ownerUserId ? rememberedUser : null,
+      hasAccount: ownerUserId !== null,
       connect,
       syncNow,
       logout,
     }),
-    [connect, currentUser, document.ownerUserId, errorMessage, logout, status, syncNow]
+    [connect, currentUser, errorMessage, logout, ownerUserId, rememberedUser, status, syncNow]
   );
 
   return <DriveSyncContext.Provider value={value}>{children}</DriveSyncContext.Provider>;

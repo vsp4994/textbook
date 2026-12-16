@@ -38,8 +38,8 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
   const {
     status,
     errorMessage,
-    currentUser,
-    isConnected,
+    rememberedUser,
+    hasAccount,
     connect,
     syncNow,
     logout,
@@ -47,10 +47,10 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
   const [isLogoutPending, setIsLogoutPending] = useState(false);
 
   const isBusy = status === 'connecting' || status === 'syncing' || isLogoutPending;
-  const needsReconnect = isConnected && status === 'reauth-required';
+  const needsReconnect = hasAccount && status === 'reauth-required';
 
   const canRetrySync =
-    isConnected && (status === 'offline' || status === 'error');
+    hasAccount && (status === 'offline' || status === 'error');
 
   const handleConnect = () => {
     void connect();
@@ -80,13 +80,17 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
             {new Date(document.syncMetadata.lastSyncedAt).toLocaleTimeString()}
           </span>
         )}
-        {currentUser?.emailAddress && <span className="status-badge state-synced">{currentUser.emailAddress?.slice(0, 3)}</span>}
+        {rememberedUser && (
+          <span className="status-badge" title={rememberedUser.emailAddress}>
+            {rememberedUser.emailAddress.slice(0, 3)}
+          </span>
+        )}
       </div>
 
       <div className="sync-controls">
         <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
         
-        {!isConnected && (
+        {!hasAccount && (
           <button
             className="btn btn-primary"
             onClick={handleConnect}
@@ -125,13 +129,13 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
           </button>
         )}
 
-        {status === 'offline' && isConnected && (
+        {status === 'offline' && hasAccount && (
           <span className="auto-sync-indicator">
             <Icon name="ri-cloud-off-line" />
           </span>
         )}
 
-        {isConnected && (
+        {hasAccount && (
           <button
             className="btn btn-outline"
             onClick={handleLogout}
