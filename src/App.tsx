@@ -1185,7 +1185,7 @@ const AppContent = ({ document }: AppContentProps) => {
             <Icon name="ri-add-line" /> {t('app.addList')}
           </button>
 
-          {!showImportFeature && (
+          {showImportFeature && (
             <>
               <input
                 ref={importFileInputRef}

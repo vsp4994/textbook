@@ -4,6 +4,16 @@ import test from 'node:test';
 
 const readProjectFile = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
+test('JSON import is shown only in development or for the approved account', async () => {
+  const app = await readProjectFile('src/App.tsx');
+  assert.match(
+    app,
+    /const showImportFeature =\s*import\.meta\.env\.DEV \|\| currentUser\?\.emailAddress === 'vsp4994@gmail\.com';/,
+  );
+  assert.match(app, /\{showImportFeature && \(\s*<>\s*<input[\s\S]*?onChange=\{handleImportJson\}[\s\S]*?t\('app\.importJson'\)/);
+  assert.doesNotMatch(app, /\{!showImportFeature &&/);
+});
+
 test('sidebar shows dev_mode only in development and retains the production version', async () => {
   const sidebar = await readProjectFile('src/components/ListSidebar.tsx');
   assert.ok(sidebar.includes("import.meta.env.DEV ? 'dev_mode' : `v${__APP_VERSION__}`"));
