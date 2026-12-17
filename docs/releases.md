@@ -6,7 +6,7 @@ and document versions: do not change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.51.3**, using **YYYY.WW.REVISION**:
+The current application version is **2026.51.5**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -32,6 +32,21 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.51.5
+
+Status: in preparation.
+
+- Add a native Git `commit-msg` hook to validate commit message formats.
+- Require release commits to stage all ten release files with matching versions,
+  including the package files, English/French public pages, and release documentation.
+- Add automated tests for commit validation and staged release-version checks.
+
+## Release 2026.51.4
+
+- Fix Import JSON visibility: show it only in development mode or for
+  `vsp4994@gmail.com`, not for guests or other production accounts.
+- Add a regression test for the Import JSON visibility condition.
 
 ## Release 2026.51.3
 
@@ -61,15 +76,38 @@ that existing tag without triggering another deployment.
 
 ## Subsequent releases
 
+### Commit checks
+
+Run `npm run hooks:install` once in each clone to enable the tracked
+`.githooks/commit-msg` hook. It runs `commit-check.sh` before each commit.
+Normal commit subjects must use `feat:`, `fix:`, `config:`, `wip:`,
+`refacto:`, or `test:` followed by a message. Their release files are not checked.
+
+Release commits must use exactly `tag: vYYYY.WW.REVISION` (for example,
+`tag: v2026.51.5`). All ten release files must be changed and staged:
+`package.json`, `package-lock.json`, the six English/French public HTML pages,
+`docs/releases.md`, and `docs/production-readiness.md`. The check validates
+the staged versions, including both lockfile versions, every displayed public-page
+version, the current-version declaration and release heading in this document,
+and the public-availability heading. Historical release sections may remain.
+
+Create the actual Git tag after the commit; the deployment workflow verifies
+that it matches `package.json`. Local hooks can be bypassed with Git's
+`--no-verify` option, so they are not a server-side enforcement mechanism.
+
+### Release steps
+
 1. Choose the calendar year/week and next revision for that week.
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.51.4 --no-git-tag-version
+   npm version 2026.51.5 --no-git-tag-version
    ```
 
 3. Update version references/content in the English public pages, their French
-   counterparts in `public/fr/`, and release documentation.
+   counterparts in `public/fr/`, and release documentation. Update the current-version
+   declaration above and add a `## Release <version>` section with brief bullets
+   describing the release's features and fixes; retain previous release sections.
 4. Run lint, tests and build, then manually test the UI and public URLs.
 5. Commit both package files with the release changes and merge to `main`.
 6. Tag that exact tested commit using the package version and push that specific

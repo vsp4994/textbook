@@ -1,13 +1,14 @@
 {
   "name": "textbook",
   "private": true,
-  "version": "2026.51.4",
+  "version": "2026.51.5",
   "type": "module",
   "scripts": {
     "dev": "npm run build:public-styles && vite",
     "build:public-styles": "sass src/public-pages.scss public/legal.css --no-source-map",
     "build": "npm run build:public-styles && tsc -b && vite build",
     "lint": "eslint .",
+    "hooks:install": "git config core.hooksPath .githooks",
     "test": "node --test",
     "preview": "vite preview"
   },
