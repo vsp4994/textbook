@@ -179,9 +179,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
         className="sync-reconnect-dialog"
         aria-labelledby={reconnectTitleId}
         aria-describedby={reconnectMessageId}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) event.currentTarget.close();
-        }}
+        onCancel={(event) => event.preventDefault()}
       >
         <div className="modal-content">
           <h3 id={reconnectTitleId}>{t('sync.reconnectDialogTitle')}</h3>

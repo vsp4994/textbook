@@ -322,11 +322,13 @@ test('Google Drive reconnect and authorization in Chromium', {
     await wait('driveTest.isModalOpen()');
     assert.deepEqual(await run('driveTest.prompts'), []);
     assert.equal(await run(`document.querySelector('[title="owner@example.com"]') !== null`), true);
-    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-    await wait('!driveTest.isModalOpen()');
 
-    await reload('Reconnect');
-    await wait('driveTest.isModalOpen()');
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 5, y: 5, button: 'left', clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 5, y: 5, button: 'left', clickCount: 1 });
+    assert.equal(await run('driveTest.isModalOpen()'), true, 'Clicking the backdrop must not dismiss the modal');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    assert.equal(await run('driveTest.isModalOpen()'), true, 'Escape must not dismiss the modal');
     await reconnect();
     await status('Synced');
     assert.deepEqual(await run('driveTest.prompts'), [{ prompt: '', hint: 'owner@example.com' }]);
