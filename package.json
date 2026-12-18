@@ -1,7 +1,7 @@
 {
   "name": "textbook",
   "private": true,
-  "version": "2026.51.5",
+  "version": "2026.51.6",
   "type": "module",
   "scripts": {
     "dev": "npm run build:public-styles && vite",

@@ -1901,6 +1901,27 @@ body {
     }
 }
 
+.sync-reconnect-dialog {
+    width: min(500px, calc(100% - 24px));
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+
+    &::backdrop {
+        background-color: rgba(0, 0, 0, 0.7);
+    }
+
+    &__actions {
+        display: grid;
+        gap: 10px;
+    }
+
+    &__primary {
+        min-height: 48px;
+    }
+}
+
 .modal-text-input-wrap {
     position: relative;
     display: flex;

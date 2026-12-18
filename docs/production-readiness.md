@@ -1,4 +1,4 @@
-# Public availability — 2026.51.5
+# Public availability — 2026.51.6
 
 ## Owner publication blockers
 
@@ -68,5 +68,9 @@ before publication.
   outside-click dismissal and focus restoration to the header/menu trigger.
 - Verify a previously installed service worker updates the pages/styles after the
   new deployment, and cached pages still open offline after worker activation.
+- Reopen the installed app with a valid Google session and confirm Drive syncs
+  automatically. With an expired session, confirm the reconnect dialog appears
+  and that choosing **Continue offline** lets you keep editing without repeated
+  prompts. Reconnect and verify that pending edits sync.
 - Test export/removal instructions in the actual Google app/account context;
   Google UI labels can vary by language and account.

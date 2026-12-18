@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../components';
 import { GlobalSearch, type SearchResult } from '../search';
 import { useDriveSync } from '../sync/DriveSyncContext';
@@ -48,12 +48,24 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
     logout,
   } = useDriveSync();
   const [isLogoutPending, setIsLogoutPending] = useState(false);
+  const reconnectDialogRef = useRef<HTMLDialogElement>(null);
+  const reconnectTitleId = useId();
+  const reconnectMessageId = useId();
 
   const isBusy = status === 'connecting' || status === 'syncing' || isLogoutPending;
   const needsReconnect = hasAccount && status === 'reauth-required';
 
   const canRetrySync =
     hasAccount && (status === 'offline' || status === 'error');
+
+  useEffect(() => {
+    const dialog = reconnectDialogRef.current;
+    if (!needsReconnect || !dialog) return;
+
+    // Dismissal leaves the dialog closed until authorization is required again.
+    dialog.showModal();
+    return () => dialog.close();
+  }, [needsReconnect]);
 
   const handleConnect = () => {
     void connect();
@@ -110,7 +122,7 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
               onClick={handleConnect}
               disabled={isBusy}
               type="button"
-              title={t('sync.connectTitle')}
+              title={t('sync.reconnectDrive')}
             >
               <Icon name="ri-refresh-line" />
             </button>
@@ -161,6 +173,30 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
       </div>
 
       {errorMessage && <div className="db-alert">{localizeErrorMessage(t, errorMessage)}</div>}
+
+      <dialog
+        ref={reconnectDialogRef}
+        className="sync-reconnect-dialog"
+        aria-labelledby={reconnectTitleId}
+        aria-describedby={reconnectMessageId}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        <div className="modal-content">
+          <h3 id={reconnectTitleId}>{t('sync.reconnectDialogTitle')}</h3>
+          <p id={reconnectMessageId}>{t('sync.reconnectDialogMessage')}</p>
+          {errorMessage && <p role="alert">{localizeErrorMessage(t, errorMessage)}</p>}
+          <div className="sync-reconnect-dialog__actions">
+            <button className="btn btn-primary sync-reconnect-dialog__primary" onClick={handleConnect} disabled={isBusy} type="button">
+              {t('sync.reconnectDrive')}
+            </button>
+            <button className="btn btn-secondary" onClick={() => reconnectDialogRef.current?.close()} type="button">
+              {t('sync.continueOffline')}
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       {!isDbAvailable && (
         <div className="db-alert">

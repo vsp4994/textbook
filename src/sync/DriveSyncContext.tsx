@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -282,8 +283,20 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     };
   }, [authSession, getDocumentOwner, isLoading, requireAuthorization, syncNow]);
 
+  const promptForAuthorization = useEffectEvent(() => {
+    if (status !== 'reauth-required') requireAuthorization(true);
+  });
+
   useEffect(() => {
     if (isLoading || !doc?.syncMetadata.isDirty || !ownerUserId) return;
+
+    // Prompt on edits right away when authorization has expired. Only the
+    // user's reconnect click can open the Google authorization popup.
+    if (!authSession.hasValidAccessToken() &&
+        !isConnectingRef.current && !isLoggingOutRef.current && !syncPromiseRef.current) {
+      promptForAuthorization();
+      return;
+    }
 
     let isCancelled = false;
     const timer = setTimeout(() => {
@@ -304,7 +317,7 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
       isCancelled = true;
       clearTimeout(timer);
     };
-  }, [doc, getCurrentDocument, isLoading, ownerUserId, syncNow]);
+  }, [authSession, doc, getCurrentDocument, isLoading, ownerUserId, syncNow]);
 
   const value = useMemo<DriveSyncContextValue>(
     () => ({
