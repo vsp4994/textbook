@@ -2,6 +2,7 @@ import type { DriveUser } from '../types';
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const TOKEN_EXPIRY_SAFETY_MS = 60_000;
+export const GOOGLE_AUTH_STORAGE_KEY = 'textbook_google_authorization';
 const ACCESS_TOKEN_KEY = 'textbook_google_access_token';
 const TOKEN_EXPIRY_KEY = 'textbook_google_token_expiry';
 const REMEMBERED_USER_KEY = 'textbook_google_user';
@@ -86,14 +87,63 @@ export interface GoogleAuthSession {
 export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => {
   let accessToken: string | null = null;
   let tokenExpiresAt = 0;
-  try {
-    const storedExpiry = Number(sessionStorage.getItem(TOKEN_EXPIRY_KEY));
-    if (Number.isFinite(storedExpiry) && storedExpiry > Date.now()) {
-      accessToken = sessionStorage.getItem(ACCESS_TOKEN_KEY);
-      tokenExpiresAt = storedExpiry;
+  let isMemoryOnly = false;
+
+  // Read on every access: other same-origin PWA windows can replace or revoke a token.
+  // Use one JSON record so a token and its expiry cannot come from different writes.
+  const restoreAccessToken = (): void => {
+    if (isMemoryOnly) return;
+
+    let serialized: string | null;
+    try {
+      serialized = localStorage.getItem(GOOGLE_AUTH_STORAGE_KEY);
+    } catch {
+      // Storage may be blocked; retain a token already obtained in this instance.
+      return;
     }
+
+    if (!serialized) {
+      accessToken = null;
+      tokenExpiresAt = 0;
+      return;
+    }
+
+    try {
+      const stored: unknown = JSON.parse(serialized);
+      if (
+        typeof stored === 'object' && stored !== null &&
+        'clientId' in stored && stored.clientId === clientId &&
+        'accessToken' in stored && typeof stored.accessToken === 'string' &&
+        stored.accessToken.length > 0 &&
+        'expiresAt' in stored && typeof stored.expiresAt === 'number' &&
+        Number.isFinite(stored.expiresAt) &&
+        stored.expiresAt > Date.now() + TOKEN_EXPIRY_SAFETY_MS
+      ) {
+        accessToken = stored.accessToken;
+        tokenExpiresAt = stored.expiresAt;
+        return;
+      }
+    } catch {
+      // Corrupt authorization data must not prevent local-only operation.
+    }
+
+    accessToken = null;
+    tokenExpiresAt = 0;
+    try {
+      localStorage.removeItem(GOOGLE_AUTH_STORAGE_KEY);
+    } catch {
+      // Invalid data cannot be used even if removing it fails.
+    }
+  };
+
+  restoreAccessToken();
+  // Legacy session-scoped tokens are intentionally not migrated. A one-time
+  // reconnect prevents old sessions from resurrecting an account after logout.
+  try {
+    sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_EXPIRY_KEY);
   } catch {
-    // Authorization still works in memory when sessionStorage is blocked.
+    // Legacy storage cleanup is best effort.
   }
 
   const getOauth2Api = (): GoogleOauth2Api => {
@@ -107,8 +157,10 @@ export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => 
     return oauth2;
   };
 
-  const hasValidAccessToken = (): boolean =>
-    Boolean(accessToken) && Date.now() < tokenExpiresAt - TOKEN_EXPIRY_SAFETY_MS;
+  const hasValidAccessToken = (): boolean => {
+    restoreAccessToken();
+    return Boolean(accessToken) && Date.now() < tokenExpiresAt - TOKEN_EXPIRY_SAFETY_MS;
+  };
 
   const getAccessToken = (): string | null => (hasValidAccessToken() ? accessToken : null);
 
@@ -138,10 +190,15 @@ export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => 
           tokenExpiresAt = Date.now() + (response.expires_in ?? 3600) * 1000;
 
           try {
-            sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-            sessionStorage.setItem(TOKEN_EXPIRY_KEY, tokenExpiresAt.toString());
+            localStorage.setItem(GOOGLE_AUTH_STORAGE_KEY, JSON.stringify({
+              clientId,
+              accessToken,
+              expiresAt: tokenExpiresAt,
+            }));
+            isMemoryOnly = false;
           } catch {
-            // The token is usable in memory for the current page.
+            // Keep the new token usable in memory if persistence is unavailable.
+            isMemoryOnly = true;
           }
 
           resolve();
@@ -158,21 +215,28 @@ export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => 
   const clearAccessToken = () => {
     accessToken = null;
     tokenExpiresAt = 0;
+    isMemoryOnly = false;
 
+    try {
+      localStorage.removeItem(GOOGLE_AUTH_STORAGE_KEY);
+    } catch {
+      // The in-memory session has already been cleared.
+    }
     try {
       sessionStorage.removeItem(ACCESS_TOKEN_KEY);
       sessionStorage.removeItem(TOKEN_EXPIRY_KEY);
     } catch {
-      // The in-memory session has already been cleared.
+      // Legacy cleanup is best effort.
     }
   };
 
   const invalidateAccessToken = (rejectedToken: string) => {
-    if (accessToken === rejectedToken) clearAccessToken();
+    // Never let an old 401 response delete a newly authorized token.
+    if (getAccessToken() === rejectedToken) clearAccessToken();
   };
 
   const revokeAccess = async (): Promise<void> => {
-    const tokenToRevoke = accessToken;
+    const tokenToRevoke = getAccessToken();
     clearAccessToken();
 
     if (!tokenToRevoke) return;

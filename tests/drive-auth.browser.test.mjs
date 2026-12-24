@@ -81,7 +81,9 @@ const installGoogleFixture = () => {
   const now = Date.now.bind(Date);
   fixture.expireToken = () => {
     Date.now = () => now() + 4 * 60 * 60 * 1000;
-    sessionStorage.setItem('textbook_google_token_expiry', '1');
+    const key = 'textbook_google_authorization';
+    const stored = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (stored) localStorage.setItem(key, JSON.stringify({ ...stored, expiresAt: 1 }));
   };
 
   let isOnline = true;
@@ -271,6 +273,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     ]);
     assert.deepEqual(await run('driveTest.remoteLists()'), ['Guest edit']);
     await assertNoModal();
+    assert.equal(await run(`Boolean(JSON.parse(localStorage.getItem('textbook_google_authorization'))?.accessToken)`), true);
 
     await reload('Synced');
     assert.deepEqual(await run('driveTest.prompts'), []);
@@ -301,6 +304,33 @@ test('Google Drive reconnect and authorization in Chromium', {
     await wait('driveTest.isModalOpen()');
     assert.deepEqual(await run('driveTest.calls'), []);
     assert.equal((await run('driveTest.prompts')).length, 1, 'Only the initial connect click opened OAuth');
+  });
+
+  await t.test('a share-target launch with a valid persisted token syncs without reconnect', async () => {
+    await reset();
+    await addList('Links');
+    await addNamedContainer('Add New Category', 'Videos');
+    await connectFirstTime();
+    const sharedUrl = new URL(appUrl);
+    sharedUrl.search = new URLSearchParams({
+      shared_title: 'Shared video',
+      shared_url: 'https://www.youtube.com/watch?v=example',
+    }).toString();
+
+    await send('Page.navigate', { url: sharedUrl.href });
+    await status('Synced');
+    await wait(`document.querySelector('#save-link-title')?.value === 'Shared video'`);
+    await assertNoModal();
+    const destination = '.save-link-destination .move-destination';
+    if (!(await run(`Boolean(document.querySelector('${destination}'))`))) {
+      await click('.save-link-destination .move-section-header');
+    }
+    await click(destination);
+    await clickText('.save-link-actions button', 'Save');
+    await wait(`JSON.parse(sessionStorage.getItem('mock-drive-document'))?.lists[0]?.categories[0]?.items?.some(item => item.title === 'Shared video') && driveTest.status() === 'Synced'`);
+    await assertNoModal();
+    assert.deepEqual(await run('driveTest.prompts'), []);
+    assert.deepEqual(await run(`JSON.parse(sessionStorage.getItem('mock-drive-document')).lists[0].categories[0].items.map(item => item.title)`), ['Shared video']);
   });
 
   await t.test('a share launch without authorization can save locally before asking to reconnect', async () => {
@@ -381,23 +411,23 @@ test('Google Drive reconnect and authorization in Chromium', {
     await run(`driveTest.mode = 'network-error'; driveTest.setOnline(true)`);
     await status('Offline');
     await assertNoModal();
-    assert.equal(await run(`sessionStorage.getItem('textbook_google_access_token')`), 'owner-token');
+    assert.equal(await run(`JSON.parse(localStorage.getItem('textbook_google_authorization'))?.accessToken`), 'owner-token');
 
     await run(`driveTest.mode = '403'; driveTest.setOnline(true)`);
     await status('Sync failed');
     await assertNoModal();
-    assert.equal(await run(`sessionStorage.getItem('textbook_google_access_token')`), 'owner-token');
+    assert.equal(await run(`JSON.parse(localStorage.getItem('textbook_google_authorization'))?.accessToken`), 'owner-token');
 
     await run(`driveTest.mode = '401'; driveTest.setOnline(true)`);
     await wait('driveTest.isModalOpen()');
-    assert.equal(await run(`sessionStorage.getItem('textbook_google_access_token')`), null);
+    assert.equal(await run(`localStorage.getItem('textbook_google_authorization')`), null);
     assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), 'owner');
 
     await run(`driveTest.calls.length = 0; driveTest.mode = 'wrong-account'`);
     await reconnect();
     await wait(`driveTest.isModalOpen() && document.querySelector(${JSON.stringify(modal)}).textContent.includes('different account')`);
     assert.deepEqual(await run('driveTest.calls'), [{ method: 'GET', resource: 'about', media: false }]);
-    assert.equal(await run(`sessionStorage.getItem('textbook_google_access_token')`), null);
+    assert.equal(await run(`localStorage.getItem('textbook_google_authorization')`), null);
     assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), 'owner');
 
     await run(`driveTest.mode = 'ok'`);
@@ -425,7 +455,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await click('[title="Sign out"]');
     await status('Local only');
     assert.equal(await run('driveTest.isModalOpen()'), false);
-    assert.equal(await run(`sessionStorage.getItem('textbook_google_access_token')`), null);
+    assert.equal(await run(`localStorage.getItem('textbook_google_authorization')`), null);
     assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), null);
     assert.equal(await run(`localStorage.getItem('textbook_google_user')`), null);
     assert.deepEqual(await run('driveTest.remoteLists()'), ['Keep in Drive']);

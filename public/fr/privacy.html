@@ -45,12 +45,11 @@
             conservés dans <code>localStorage</code>, clé <code>textbook_google_user</code> ; l’identifiant du compte
             actif est conservé sous <code>textbook_active_user_id</code>. Cela restaure le contexte local et facilite la
             reconnexion au bon compte. La langue et le thème sont aussi conservés localement.</li>
-          <li><strong>Autorisation :</strong> le jeton d’accès Google et sa date d’expiration sont conservés en mémoire
-            et dans <code>sessionStorage</code>, sous <code>textbook_google_access_token</code> et
-            <code>textbook_google_token_expiry</code>. Ils peuvent survivre au rechargement dans la même session/onglet.
-            La restauration de session du navigateur peut modifier leur durée de conservation. L’expiration empêche leur
-            utilisation par l’application mais ne garantit pas la suppression immédiate des entrées stockées. La
-            déconnexion efface ces entrées.</li>
+          <li><strong>Autorisation :</strong> le jeton d’accès Google de courte durée et sa date d’expiration sont conservés en mémoire
+            et dans <code>localStorage</code>, sous la clé <code>textbook_google_authorization</code>.
+            Cela permet sa réutilisation entre onglets et ouvertures de la PWA jusqu’à expiration. Ce stockage augmente
+            son exposition aux scripts exécutés sur la même origine. Aucun jeton de rafraîchissement Google n’est stocké.
+            La déconnexion supprime le jeton enregistré.</li>
           <li><strong>Ressources hors ligne :</strong> un service worker met en cache les fichiers de l’application et
             les pages d’information publiques, séparément des documents.</li>
         </ul>
@@ -119,7 +118,7 @@
           relèvent des <a href="https://policies.google.com/privacy">règles de confidentialité Google</a> et des
           conditions Google applicables. Ces prestataires peuvent traiter des informations hors de votre pays.</p>
         <p>TextBook ne met en œuvre ni chiffrement applicatif des documents ni chiffrement de bout en bout. Les jetons
-          dans sessionStorage et les documents du navigateur sont accessibles aux scripts exécutés sur la même origine ;
+          dans localStorage et les documents du navigateur sont accessibles aux scripts exécutés sur la même origine ;
           protégez votre appareil et votre profil. Aucune garantie absolue de sécurité, confidentialité ou disponibilité
           n’est donnée.</p>
       </section>

@@ -195,7 +195,7 @@ Must review and verify these rules before generating, modifying, refactoring, or
 ## 13. Security, Authentication & Secret Protection (Rules 142–151)
 142. Never hardcode passwords, API secrets, private keys, or privileged tokens in frontend source code.
 143. Assume all code, assets, and bundle files shipped to the browser are public and inspectable.
-144. Store OAuth access tokens in memory; never persist tokens to IndexedDB, localStorage, or JSON files.
+144. Store OAuth tokens in memory by default. TextBook has an explicitly accepted temporary security exception: its short-lived Google Drive access token may be persisted to localStorage for cross-PWA-launch reuse. Never store refresh tokens, passwords, client secrets, or private keys; validate token lifetime, clear it on logout, and retain the narrow `drive.appdata` scope. Reevaluate this exception before broader public deployment.
 145. Request the narrowest practical scope for OAuth (e.g., `drive.appdata` scope for Google Drive sync).
 146. Use frontend-only Google OAuth 2.0 Web Client IDs; never require or expose a Client Secret.
 147. Perform sanitization on untrusted HTML strings; avoid `dangerouslySetInnerHTML` whenever possible.

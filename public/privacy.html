@@ -43,11 +43,11 @@
             address are remembered in <code>localStorage</code> as <code>textbook_google_user</code>; the active account
             ID is stored as <code>textbook_active_user_id</code>. This restores the local account context and helps
             reconnect the correct account. Language and theme preferences are also stored locally.</li>
-          <li><strong>Authorization:</strong> the Google access token and expiration timestamp are held in memory and
-            stored in <code>sessionStorage</code> as <code>textbook_google_access_token</code> and
-            <code>textbook_google_token_expiry</code>. They can survive a reload in the same browser tab/session.
-            Browser session restoration can affect their lifetime. Expiration prevents further use by the app but does
-            not itself guarantee immediate deletion of stored entries. Sign-out clears these token entries.</li>
+          <li><strong>Authorization:</strong> the short-lived Google access token and expiration timestamp are held in memory and
+            stored in <code>localStorage</code> as a single record under <code>textbook_google_authorization</code>.
+            This permits reuse across browser tabs and PWA launches until expiration. It increases exposure to scripts
+            running on the same origin; the application does not store Google refresh tokens. Expiration prevents
+            further use by the app but does not guarantee immediate deletion. Sign-out clears the stored token.</li>
           <li><strong>Offline resources:</strong> a service worker caches application files and public information
             pages. These caches are separate from document storage.</li>
         </ul>
@@ -110,7 +110,7 @@
           under the <a href="https://policies.google.com/privacy">Google Privacy Policy</a> and relevant Google terms.
           These providers may process information outside your country.</p>
         <p>TextBook does not implement application-level document encryption or end-to-end encryption. Tokens in
-          sessionStorage and documents in browser storage can be accessed by scripts running on the same origin; protect
+          localStorage and documents in browser storage can be accessed by scripts running on the same origin; protect
           your device and browser profile. No absolute security, confidentiality or availability guarantee is made.</p>
       </section>
       <section>
