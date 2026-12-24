@@ -13,6 +13,7 @@ import {
 import { createGoogleApiService, GoogleApiError, GoogleNetworkError } from '../api/googleApiService';
 import {
   createGoogleAuthSession,
+  GOOGLE_AUTH_STORAGE_KEY,
   loadRememberedDriveUser,
   saveRememberedDriveUser,
 } from '../auth/googleAuth';
@@ -251,6 +252,15 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     const handleVisibility = () => {
       if (window.document.visibilityState === 'visible') checkRemote();
     };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== GOOGLE_AUTH_STORAGE_KEY && event.key !== null) return;
+      if (!getDocumentOwner() || isLoggingOutRef.current) return;
+      if (authSession.hasValidAccessToken()) {
+        checkRemote();
+      } else if (!syncPromiseRef.current) {
+        requireAuthorization(true);
+      }
+    };
     const handleOffline = () => {
       if (!getDocumentOwner() || isConnectingRef.current || isLoggingOutRef.current) return;
       if (!authSession.hasValidAccessToken()) {
@@ -274,11 +284,13 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
 
     window.addEventListener('online', checkRemote);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('storage', handleStorage);
     window.document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
       window.removeEventListener('online', checkRemote);
       window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('storage', handleStorage);
       window.document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [authSession, getDocumentOwner, isLoading, requireAuthorization, syncNow]);

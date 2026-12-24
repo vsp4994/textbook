@@ -231,6 +231,7 @@ const memoryStorage = () => {
 
 test('OAuth selects the first account, hints with email on reconnect, and reuses a valid token', async (t) => {
   setBrowserGlobal(t, 'sessionStorage', memoryStorage());
+  setBrowserGlobal(t, 'localStorage', memoryStorage());
   const requests = [];
   setBrowserGlobal(t, 'window', {
     google: { accounts: { oauth2: {
@@ -248,6 +249,7 @@ test('OAuth selects the first account, hints with email on reconnect, and reuses
   assert.equal(requests[0].prompt, 'select_account');
   assert.equal(requests[0].login_hint, undefined);
   assert.equal(createGoogleAuthSession('test-client').getAccessToken(), 'token-1');
+  assert.equal(JSON.parse(localStorage.getItem('textbook_google_authorization')).accessToken, 'token-1');
 
   await auth.requestAccess('owner@example.com');
   assert.equal(requests.length, 1);
@@ -257,6 +259,45 @@ test('OAuth selects the first account, hints with email on reconnect, and reuses
   assert.equal(requests[1].login_hint, 'owner@example.com');
   auth.invalidateAccessToken('token-1');
   assert.equal(auth.getAccessToken(), 'token-2');
+});
+
+test('persistent authorization survives sessions, expires, and follows another window', (t) => {
+  const storage = memoryStorage();
+  const sessionStorage = memoryStorage();
+  setBrowserGlobal(t, 'localStorage', storage);
+  setBrowserGlobal(t, 'sessionStorage', sessionStorage);
+  const tokenKey = 'textbook_google_authorization';
+  const first = createGoogleAuthSession('test-client');
+  assert.equal(first.getAccessToken(), null);
+
+  storage.setItem(tokenKey, JSON.stringify({
+    clientId: 'test-client', accessToken: 'valid', expiresAt: Date.now() + 3_600_000,
+  }));
+  assert.equal(first.getAccessToken(), 'valid');
+  const second = createGoogleAuthSession('test-client');
+  assert.equal(second.getAccessToken(), 'valid');
+  first.invalidateAccessToken('older-token');
+  assert.equal(second.getAccessToken(), 'valid');
+
+  storage.setItem(tokenKey, JSON.stringify({
+    clientId: 'test-client', accessToken: 'newer', expiresAt: Date.now() + 3_600_000,
+  }));
+  first.invalidateAccessToken('valid');
+  assert.equal(first.getAccessToken(), 'newer');
+  second.clearAccessToken();
+  assert.equal(first.getAccessToken(), null);
+
+  storage.setItem(tokenKey, '{malformed');
+  assert.equal(first.getAccessToken(), null);
+  assert.equal(storage.getItem(tokenKey), null);
+  storage.setItem(tokenKey, JSON.stringify({
+    clientId: 'test-client', accessToken: 'expired', expiresAt: Date.now() - 10,
+  }));
+  assert.equal(first.getAccessToken(), null);
+  storage.setItem(tokenKey, JSON.stringify({
+    clientId: 'different-client', accessToken: 'foreign', expiresAt: Date.now() + 3_600_000,
+  }));
+  assert.equal(first.getAccessToken(), null);
 });
 
 test('remembered accounts are restored only for the matching owner', (t) => {
@@ -272,11 +313,13 @@ test('remembered accounts are restored only for the matching owner', (t) => {
   assert.equal(storage.getItem('textbook_google_user'), null);
 });
 
-test('401 clears the rejected tab token; permission errors leave authorization intact', async (t) => {
+test('401 clears the rejected stored token; permission errors leave authorization intact', async (t) => {
   const storage = memoryStorage();
-  storage.setItem('textbook_google_access_token', 'stored-token');
-  storage.setItem('textbook_google_token_expiry', String(Date.now() + 3_600_000));
-  setBrowserGlobal(t, 'sessionStorage', storage);
+  storage.setItem('textbook_google_authorization', JSON.stringify({
+    clientId: 'test-client', accessToken: 'stored-token', expiresAt: Date.now() + 3_600_000,
+  }));
+  setBrowserGlobal(t, 'localStorage', storage);
+  setBrowserGlobal(t, 'sessionStorage', memoryStorage());
   const auth = createGoogleAuthSession('test-client');
   const api = createGoogleApiService({
     getAccessToken: auth.getAccessToken,
@@ -289,7 +332,7 @@ test('401 clears the rejected tab token; permission errors leave authorization i
   fetchMock.mock.mockImplementation(async () => new Response(null, { status: 401 }));
   await assert.rejects(api.request('https://example.com'), { status: 401 });
   assert.equal(auth.getAccessToken(), null);
-  assert.equal(storage.getItem('textbook_google_access_token'), null);
+  assert.equal(storage.getItem('textbook_google_authorization'), null);
   await assert.rejects(api.request('https://example.com'), { status: 401 });
   assert.equal(fetchMock.mock.callCount(), 2);
 });
