@@ -201,7 +201,7 @@ const en = {
   'link.noDestinations': 'No categories are available for saving this link.',
   'link.invalid': 'This link is invalid or uses an unsupported protocol.',
   'link.documentChanged': 'The document or account changed. Please select the link again.',
-  'link.saveSuccess': 'Link saved in {{list}} / {{path}}.',
+  'link.saveSuccess': 'was saved in {{dest}}.',
   'link.saveFailed': 'The link could not be saved. Please try again.',
 
   'move.error.taskMustBeInCategory': 'A task can only be moved into a category.',
@@ -431,7 +431,7 @@ const fr: Dictionary = {
   'link.invalid': 'Ce lien est invalide ou utilise un protocole non pris en charge.',
   'link.documentChanged':
     'Le document ou le compte a changé. Sélectionnez à nouveau le lien.',
-  'link.saveSuccess': 'Lien enregistré dans {{list}} / {{path}}.',
+  'link.saveSuccess': 'a été enregistré dans {{dest}}.',
   'link.saveFailed': 'Le lien n’a pas pu être enregistré. Réessayez.',
 
   'move.error.taskMustBeInCategory':

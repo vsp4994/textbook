@@ -45,9 +45,12 @@ import {
   type TFunction,
 } from './i18n';
 
+const DESTINATION_SUCCESS_TOAST_DURATION_MS = 10_000;
+
 interface ToastState {
   severity: ToastSeverity;
   message: ReactNode;
+  duration?: number;
   /** Changes on every show so the Toast remounts (resetting its dismiss timer). */
   id: number;
 }
@@ -164,8 +167,8 @@ const AppContent = ({ document }: AppContentProps) => {
   const [searchReveal, setSearchReveal] = useState<SearchNavigationTarget | null>(null);
   const searchRevealTokenRef = useRef(0);
 
-  const showToast = useCallback((severity: ToastSeverity, message: ReactNode) => {
-    setToast({ severity, message, id: Date.now() });
+  const showToast = useCallback((severity: ToastSeverity, message: ReactNode, duration?: number) => {
+    setToast({ severity, message, duration, id: Date.now() });
   }, []);
 
   const hideToast = useCallback(() => setToast(null), []);
@@ -195,6 +198,7 @@ const AppContent = ({ document }: AppContentProps) => {
   const [listColor, setListColor] = useState<ListColor>(DEFAULT_LIST_COLOR);
 
   const [moveEntity, setMoveEntity] = useState<MoveEntity | null>(null);
+  const [pendingSharedLink, setPendingSharedLink] = useState(() => readSharedLinkPayload(window.location.search));
   const [saveLinkState, setSaveLinkState] = useState<{
     url: string;
     title: string;
@@ -234,7 +238,6 @@ const AppContent = ({ document }: AppContentProps) => {
     }
 
     shareProcessedRef.current = true;
-    const sharedLink = readSharedLinkPayload(window.location.search);
     parameters.delete('shared_title');
     parameters.delete('shared_text');
     parameters.delete('shared_url');
@@ -242,22 +245,24 @@ const AppContent = ({ document }: AppContentProps) => {
       }${window.location.hash}`;
     window.history.replaceState(window.history.state, '', cleanedUrl);
 
-    if (!sharedLink) {
+    if (!pendingSharedLink) {
       window.setTimeout(() => showToast('error', t('link.invalid')), 0);
       return;
     }
 
     window.setTimeout(
-      () =>
+      () => {
         setSaveLinkState({
-          url: sharedLink.url,
-          title: sharedLink.title,
+          url: pendingSharedLink.url,
+          title: pendingSharedLink.title,
           documentId: doc.documentId,
           ownerUserId,
-        }),
+        });
+        setPendingSharedLink(null);
+      },
       0
     );
-  }, [doc, isLoading, ownerUserId, showToast, t]);
+  }, [doc, isLoading, ownerUserId, pendingSharedLink, showToast, t]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -711,7 +716,8 @@ const AppContent = ({ document }: AppContentProps) => {
           'dest',
           describeMoveDestTitle(t, target, outcome.document)
         )}
-      </>
+      </>,
+      DESTINATION_SUCCESS_TOAST_DURATION_MS
     );
   };
 
@@ -779,10 +785,15 @@ const AppContent = ({ document }: AppContentProps) => {
       scheduleSearchRevealClear(4000);
       showToast(
         'success',
-        t('link.saveSuccess', {
-          path: destination.breadcrumb.join(' / '),
-          list: targetList.title,
-        })
+        <>
+          <span className="toast-title">{title}</span>{' '}
+          {interpolateRichNode(
+            t('link.saveSuccess'),
+            'dest',
+            <span className="toast-title">{targetList.title} / {destination.breadcrumb.join(' / ')}</span>
+          )}
+        </>,
+        DESTINATION_SUCCESS_TOAST_DURATION_MS
       );
     } catch {
       showToast('error', t('link.saveFailed'));
@@ -1094,6 +1105,7 @@ const AppContent = ({ document }: AppContentProps) => {
         <SyncPanel
           document={doc}
           isDbAvailable={isDbAvailable}
+          isSavingSharedLink={pendingSharedLink !== null || saveLinkState !== null}
           onSearchNavigate={handleSearchNavigate}
           mobileSearchContainer={mobileSearchContainer}
           onOpenPublicPage={openPublicPage}
@@ -1320,6 +1332,7 @@ const AppContent = ({ document }: AppContentProps) => {
           key={toast.id}
           severity={toast.severity}
           message={toast.message}
+          duration={toast.duration}
           onClose={hideToast}
         />
       )}

@@ -11,6 +11,7 @@ import type { PublicPage } from './PublicInformationModal';
 interface SyncPanelProps {
   document: AppDocument | null;
   isDbAvailable: boolean;
+  isSavingSharedLink: boolean;
   onSearchNavigate: (result: SearchResult) => void;
   mobileSearchContainer: HTMLElement | null;
   onOpenPublicPage: (page: PublicPage) => void;
@@ -36,7 +37,7 @@ const STATUS_CLASS_NAMES = {
   error: 'state-sync-failed',
 } as const;
 
-export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSearchContainer, onOpenPublicPage }: SyncPanelProps) => {
+export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearchNavigate, mobileSearchContainer, onOpenPublicPage }: SyncPanelProps) => {
   const { t } = useI18n();
   const {
     status,
@@ -54,18 +55,19 @@ export const SyncPanel = ({ document, isDbAvailable, onSearchNavigate, mobileSea
 
   const isBusy = status === 'connecting' || status === 'syncing' || isLogoutPending;
   const needsReconnect = hasAccount && status === 'reauth-required';
+  const shouldShowReconnectDialog = needsReconnect && !isSavingSharedLink;
 
   const canRetrySync =
     hasAccount && (status === 'offline' || status === 'error');
 
   useEffect(() => {
     const dialog = reconnectDialogRef.current;
-    if (!needsReconnect || !dialog) return;
+    if (!shouldShowReconnectDialog || !dialog) return;
 
     // Dismissal leaves the dialog closed until authorization is required again.
     dialog.showModal();
     return () => dialog.close();
-  }, [needsReconnect]);
+  }, [shouldShowReconnectDialog]);
 
   const handleConnect = () => {
     void connect();

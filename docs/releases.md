@@ -6,7 +6,7 @@ and document versions: do not change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.51.6**, using **YYYY.WW.REVISION**:
+The current application version is **2026.51.7**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -33,9 +33,16 @@ not deploy.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
 
-## Release 2026.51.6
+## Release 2026.51.7
 
-Status: in preparation.
+Release date: 24 December 2026.
+
+- Let users save a shared link locally before prompting them to reconnect
+  Google Drive. The reconnect dialog requires an explicit choice.
+- Show the saved link title and highlight the destination in the success
+  message. Link-save and task-move confirmations now stay visible for 10 seconds.
+
+## Release 2026.51.6
 
 - Show a localized **Google Drive sync paused** dialog when Google authorization
   expires or is rejected. A valid session still syncs automatically on startup
@@ -95,7 +102,7 @@ Normal commit subjects must use `feat:`, `fix:`, `config:`, `wip:`,
 `refacto:`, or `test:` followed by a message. Their release files are not checked.
 
 Release commits must use exactly `tag: vYYYY.WW.REVISION` (for example,
-`tag: v2026.51.6`). All ten release files must be changed and staged:
+`tag: v2026.51.7`). All ten release files must be changed and staged:
 `package.json`, `package-lock.json`, the six English/French public HTML pages,
 `docs/releases.md`, and `docs/production-readiness.md`. The check validates
 the staged versions, including both lockfile versions, every displayed public-page
@@ -112,7 +119,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.51.6 --no-git-tag-version
+   npm version 2026.51.7 --no-git-tag-version
    ```
 
 3. Update version references/content in the English public pages, their French

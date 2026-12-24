@@ -222,8 +222,8 @@ test('Google Drive reconnect and authorization in Chromium', {
     await send('Page.navigate', { url: appUrl });
     await wait(`!window.beforeTestReload && window.driveTest?.status() === ${JSON.stringify(expectedStatus)}`);
   };
-  const addList = async (title) => {
-    await clickText('button', 'List');
+  const addNamedContainer = async (buttonLabel, title) => {
+    await clickText('button', buttonLabel);
     await wait(`document.querySelector('.modal-overlay input') !== null`);
     await run(`document.querySelector('.modal-overlay input').focus()`);
     await send('Input.insertText', { text: title });
@@ -231,6 +231,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await clickText('.modal-overlay button', 'Save');
     await wait(`document.body.textContent.includes(${JSON.stringify(title)})`);
   };
+  const addList = (title) => addNamedContainer('List', title);
   const connectFirstTime = async () => {
     await click('[title="Connect to sync data"]');
     await status('Synced');
@@ -300,6 +301,43 @@ test('Google Drive reconnect and authorization in Chromium', {
     await wait('driveTest.isModalOpen()');
     assert.deepEqual(await run('driveTest.calls'), []);
     assert.equal((await run('driveTest.prompts')).length, 1, 'Only the initial connect click opened OAuth');
+  });
+
+  await t.test('a share launch without authorization can save locally before asking to reconnect', async () => {
+    await reset();
+    await addList('Links');
+    await addNamedContainer('Add New Category', 'Videos');
+    await connectFirstTime();
+    await run('driveTest.expireToken()');
+
+    const sharedUrl = new URL(appUrl);
+    sharedUrl.search = new URLSearchParams({
+      shared_title: 'Shared video',
+      shared_url: 'https://www.youtube.com/watch?v=example',
+    }).toString();
+    await send('Page.navigate', { url: sharedUrl.href });
+    await status('Reconnect');
+    await wait(`document.querySelector('#save-link-title')?.value === 'Shared video'`);
+    await assertNoModal();
+    assert.deepEqual(await run('driveTest.prompts'), []);
+
+    const destination = '.save-link-destination .move-destination';
+    if (!(await run(`Boolean(document.querySelector('${destination}'))`))) {
+      await click('.save-link-destination .move-section-header');
+    }
+    await click(destination);
+    await clickText('.save-link-actions button', 'Save');
+    await wait('driveTest.isModalOpen()');
+    assert.equal(await run(`document.querySelector('#save-link-title')`), null);
+    assert.equal(await run(`new URLSearchParams(location.search).has('shared_url')`), false);
+    assert.deepEqual(await run('driveTest.prompts'), []);
+
+    await reconnect();
+    await status('Synced');
+    const savedTasks = await run(`JSON.parse(sessionStorage.getItem('mock-drive-document')).lists[0].categories[0].items`);
+    assert.deepEqual(savedTasks.map(({ title, description }) => ({ title, description })), [
+      { title: 'Shared video', description: 'https://www.youtube.com/watch?v=example' },
+    ]);
   });
 
   await t.test('expiry opens the modal on an edit and on reload; dismissal does not reopen it on further edits', async () => {
