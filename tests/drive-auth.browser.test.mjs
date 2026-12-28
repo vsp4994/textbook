@@ -63,14 +63,26 @@ const connectToTab = async (url) => {
   return { send, run, disconnect: () => socket.close() };
 };
 
-// Runs in the page before TextBook starts. Only Google Identity Services and
-// Drive are mocked; React, the native dialog and IndexedDB are real.
+// Runs before TextBook starts. Google services are mocked; React, the native
+// dialog and IndexedDB are real.
 const installGoogleFixture = () => {
-  const fixture = window.driveTest = { mode: 'ok', prompts: [], calls: [], modalOpenings: 0 };
+  const fixture = window.driveTest = { mode: 'ok', prompts: [], calls: [], modalOpenings: 0, puts: 0 };
   const dialog = () => document.querySelector('.sync-reconnect-dialog');
   fixture.isModalOpen = () => dialog()?.open === true;
   fixture.status = () => document.querySelector('.sync-status .status-badge')?.textContent;
-  fixture.remoteLists = () => JSON.parse(sessionStorage.getItem('mock-drive-document'))?.lists.map(({ title }) => title);
+  fixture.remoteDocument = () => JSON.parse(sessionStorage.getItem('mock-drive-document'));
+  fixture.remoteLists = () => fixture.remoteDocument()?.lists.map(({ title }) => title);
+  fixture.setRemoteDocument = (document) => {
+    sessionStorage.setItem('mock-drive-document', JSON.stringify(document));
+    const version = Number(sessionStorage.getItem('mock-drive-version') ?? 0);
+    sessionStorage.setItem('mock-drive-version', String(version + 1));
+  };
+
+  const put = IDBObjectStore.prototype.put;
+  IDBObjectStore.prototype.put = function (...args) {
+    if (this.name === 'documents') fixture.puts += 1;
+    return put.apply(this, args);
+  };
 
   const showModal = HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal = function () {
@@ -132,6 +144,12 @@ const installGoogleFixture = () => {
     if (resource === 'about') {
       const ownerId = init.headers.get('Authorization') === 'Bearer wrong-owner-token' ? 'other' : 'owner';
       return Response.json({ user: { permissionId: ownerId, emailAddress: `${ownerId}@example.com` } });
+    }
+
+    if (resource === 'files' && method === 'GET' && fixture.fileListGate) {
+      const gate = fixture.fileListGate;
+      fixture.fileListGate = null;
+      await gate;
     }
 
     const documentKey = 'mock-drive-document';
@@ -218,10 +236,12 @@ test('Google Drive reconnect and authorization in Chromium', {
     await status('Local only');
   };
   const reload = async (expectedStatus) => {
-    // Navigate without the reset query and wait for a new page context even if
-    // the outgoing page already showed the expected state.
+    // Drop the reset query if needed, otherwise reload the same URL. Wait for a
+    // new page context even if the outgoing page showed the expected status.
+    const needsCanonicalUrl = await run(`location.href !== ${JSON.stringify(appUrl)}`);
     await run(`window.beforeTestReload = true`);
-    await send('Page.navigate', { url: appUrl });
+    if (needsCanonicalUrl) await send('Page.navigate', { url: appUrl });
+    else await send('Page.reload');
     await wait(`!window.beforeTestReload && window.driveTest?.status() === ${JSON.stringify(expectedStatus)}`);
   };
   const addNamedContainer = async (buttonLabel, title) => {
@@ -244,6 +264,13 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.equal(await run('driveTest.isModalOpen()'), false);
     assert.equal(await run('driveTest.modalOpenings'), 0);
   };
+  const storage = JSON.stringify(new URL('src/indexedDbStorage.ts', appUrl).href);
+  const storedDocument = (key) => `import(${storage}).then(storage => storage.loadDocumentByKey(${JSON.stringify(key)}))`;
+  const guestKey = 'document:guest';
+  const ownerKey = 'document:user:owner';
+  const selectList = (title) => click(`.list-sidebar__item[title="${title}"]`);
+  const listSelected = (title) => wait(`document.querySelector('.list-wrapper .list-title')?.textContent === ${JSON.stringify(title)}`);
+  const starredSelected = () => wait(`document.querySelector('.list-sidebar__starred')?.getAttribute('aria-current') === 'page' && Boolean(document.querySelector('.starred-list'))`);
 
   await send('Page.enable');
   await send('Network.enable');
@@ -253,6 +280,193 @@ test('Google Drive reconnect and authorization in Chromium', {
       if (location.search === '?reset-test-session') sessionStorage.clear();
       (${installGoogleFixture})();
     `,
+  });
+
+  await t.test('fresh guest instances show onboarding or Starred, including with a legacy selection', async () => {
+    await reset();
+    await wait(`document.querySelector('main').textContent.includes('Every story starts with a blank page.')`);
+    assert.equal(await run(`Boolean(document.querySelector('.starred-list'))`), false);
+
+    await addList('List A');
+    await listSelected('List A');
+    await reload('Local only');
+    await starredSelected();
+    await wait(`document.querySelector('.starred-list').textContent.includes('Nothing starred yet')`);
+
+    const canonical = await run(storedDocument(guestKey));
+    assert.equal(Object.hasOwn(canonical, 'activeListId'), false);
+    const legacy = { ...canonical, activeListId: canonical.lists[0].id };
+    assert.equal(await run(`import(${storage}).then(storage => storage.saveDocumentByKey('${guestKey}', ${JSON.stringify(legacy)}))`), true);
+    await reload('Local only');
+    await starredSelected();
+    assert.deepEqual(await run(storedDocument(guestKey)), canonical);
+  });
+
+  await t.test('navigation never writes or syncs; foreground and Drive results preserve the running selection', async () => {
+    await reset();
+    await addList('List A');
+    await listSelected('List A');
+    await addList('List B');
+    await listSelected('List B');
+    await selectList('List A');
+    await listSelected('List A');
+    await connectFirstTime();
+    await listSelected('List A'); // Adoption keeps the guest's selection.
+
+    await reload('Synced');
+    await starredSelected();
+    assert.ok(await run(`driveTest.calls.some(({ resource }) => resource === 'files')`));
+    await run(`driveTest.calls.length = 0`);
+    const clean = await run(storedDocument(ownerKey));
+    assert.equal(clean.syncMetadata.isDirty, false);
+    const putsBeforeNavigation = await run('driveTest.puts');
+    await selectList('List A');
+    await listSelected('List A');
+    await click('.mobile-list-tab:nth-child(2)');
+    await listSelected('List B');
+    await click('.starred-tab');
+    await starredSelected();
+    await run(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', metaKey: true, ctrlKey: true, bubbles: true }))`);
+    await listSelected('List A');
+    await selectList('List B');
+    await listSelected('List B');
+    // No lifecycle events or pending edits: even the dirty-sync debounce
+    // would have elapsed if one of these navigation actions had scheduled it.
+    await delay(1700);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.deepEqual(await run('driveTest.prompts'), []);
+    assert.equal(await run('driveTest.puts'), putsBeforeNavigation);
+    assert.deepEqual(await run(storedDocument(ownerKey)), clean);
+    await assertNoModal();
+
+    await run(`driveTest.setVisibility('hidden')`);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    await run(`
+      driveTest.setRemoteDocument({ ...driveTest.remoteDocument(), activeListId: '${clean.lists[0].id}' });
+      driveTest.fileListGate = new Promise(resolve => { driveTest.releaseFileList = resolve; });
+      driveTest.setVisibility('visible');
+    `);
+    await wait(`driveTest.calls.some(({ resource }) => resource === 'files') && !driveTest.fileListGate`);
+    await status('Syncing');
+    assert.equal(await run(`document.querySelector('.list-wrapper .list-title')?.textContent`), 'List B');
+    await selectList('List A');
+    await listSelected('List A');
+    await selectList('List B');
+    await listSelected('List B');
+    assert.equal(await run('driveTest.puts'), putsBeforeNavigation);
+    await run(`driveTest.releaseFileList()`);
+    await status('Synced');
+    await listSelected('List B');
+    assert.equal(await run(`driveTest.calls.some(({ method }) => method !== 'GET')`), false);
+
+    await run(`
+      const remote = driveTest.remoteDocument();
+      driveTest.setRemoteDocument({ ...remote, lists: remote.lists.filter(({ title }) => title !== 'List B') });
+      driveTest.setVisibility('visible');
+    `);
+    await wait(`!document.querySelector('.list-sidebar__item[title="List B"]')`);
+    await starredSelected();
+    await status('Synced');
+
+    await selectList('List A');
+    await listSelected('List A');
+    await reload('Synced');
+    await starredSelected();
+
+    // Expiring credentials without a foreground event or edit must not turn a
+    // list switch into a reconnect prompt.
+    await run(`driveTest.calls.length = 0; driveTest.expireToken()`);
+    const putsAfterReload = await run('driveTest.puts');
+    await selectList('List A');
+    await listSelected('List A');
+    await assertNoModal();
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.deepEqual(await run('driveTest.prompts'), []);
+    assert.equal(await run('driveTest.puts'), putsAfterReload);
+  });
+
+  await t.test('dirty navigation preserves pending edits, and adding lists and moving tasks still sync', async () => {
+    await reset();
+    const category = {
+      id: 'source', title: 'Source', collapsed: false, showCheckboxes: true,
+      sortCheckedToBottom: false, depth: 1, items: [], subcategories: [],
+    };
+    const task = { id: 'task', title: 'Test task', description: '', completed: false, starred: true };
+    const emptyGuest = await run(storedDocument(guestKey));
+    const guest = {
+      ...emptyGuest,
+      lists: [
+        { id: 'list-a', title: 'List A', color: 'gray', categories: [{ ...category, items: [task] }] },
+        { id: 'list-b', title: 'List B', color: 'gray', categories: [{ ...category, id: 'destination', title: 'Destination' }] },
+      ],
+    };
+    assert.equal(await run(`import(${storage}).then(storage => storage.saveDocumentByKey('${guestKey}', ${JSON.stringify(guest)}))`), true);
+    await reload('Local only');
+    await starredSelected();
+    await connectFirstTime();
+    await starredSelected();
+    const clean = await run(storedDocument(ownerKey));
+
+    await run(`driveTest.calls.length = 0; driveTest.setOnline(false)`);
+    await status('Offline');
+    await click('.starred-group-header');
+    await listSelected('List A');
+    await click('.todo-checkbox');
+    await wait(`${storedDocument(ownerKey)}.then(document => document.syncMetadata.isDirty)`);
+    const dirty = await run(storedDocument(ownerKey));
+    assert.equal(dirty.lists[0].categories[0].items[0].completed, true);
+    assert.equal(dirty.syncMetadata.documentVersion, clean.syncMetadata.documentVersion + 1);
+    assert.notEqual(dirty.updatedAt, clean.updatedAt);
+    const putsAfterEdit = await run('driveTest.puts');
+    await selectList('List B');
+    await listSelected('List B');
+    await click('.starred-tab');
+    await starredSelected();
+    await selectList('List A');
+    await listSelected('List A');
+    assert.deepEqual(await run(storedDocument(ownerKey)), dirty);
+    assert.equal(await run('driveTest.puts'), putsAfterEdit);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    await assertNoModal();
+
+    await run(`
+      driveTest.fileListGate = new Promise(resolve => { driveTest.releaseFileList = resolve; });
+      driveTest.setOnline(true);
+    `);
+    await wait(`driveTest.calls.some(({ resource }) => resource === 'files') && !driveTest.fileListGate`);
+    await status('Syncing');
+    // The first upload's snapshot predates this edit. The latest content must
+    // survive its response and be uploaded on the follow-up sync.
+    await click('.star-icon-btn');
+    await wait(`${storedDocument(ownerKey)}.then(document => !document.lists[0].categories[0].items[0].starred)`);
+    await selectList('List B');
+    await listSelected('List B');
+    await run(`driveTest.releaseFileList()`);
+    await wait(`
+      (() => {
+        const [item] = driveTest.remoteDocument().lists[0].categories[0].items;
+        return item.completed && !item.starred && driveTest.status() === 'Synced';
+      })()
+    `);
+    await listSelected('List B');
+    const remoteAfterEdit = await run('driveTest.remoteDocument()');
+    assert.equal(Object.hasOwn(remoteAfterEdit, 'activeListId'), false);
+
+    await addList('List C');
+    await listSelected('List C');
+    await wait(`driveTest.remoteLists().includes('List C') && driveTest.status() === 'Synced'`);
+    await listSelected('List C');
+
+    await selectList('List A');
+    await listSelected('List A');
+    await click('[title="More actions"]');
+    await clickText('.todo-menu.open button', 'Move to ...');
+    await clickText('.move-section-header .move-section-title', 'List B');
+    await clickText('.move-destination', 'Destination');
+    await listSelected('List B');
+    await wait(`driveTest.remoteDocument().lists.find(({ id }) => id === 'list-b').categories[0].items.some(({ id }) => id === 'task') && driveTest.status() === 'Synced'`);
+    await listSelected('List B');
+    assert.deepEqual(await run(`driveTest.remoteDocument().lists.find(({ id }) => id === 'list-a').categories[0].items`), []);
   });
 
   await t.test('guest cancellation is safe; successful login, valid startup, and routine syncs never open the modal', async () => {
@@ -443,6 +657,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await reset();
     await addList('Keep in Drive');
     await connectFirstTime();
+    await listSelected('Keep in Drive');
     await run(`driveTest.mode = '401'`);
     await click('[title="Sign out"]');
     await wait(`driveTest.isModalOpen() && document.querySelector(${JSON.stringify(modal)}).textContent.includes('final sync')`);
@@ -459,5 +674,22 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), null);
     assert.equal(await run(`localStorage.getItem('textbook_google_user')`), null);
     assert.deepEqual(await run('driveTest.remoteLists()'), ['Keep in Drive']);
+    await wait(`document.querySelector('main').textContent.includes('Every story starts with a blank page.')`);
+
+    // A second account can contain a list with the same ID (e.g. a copied
+    // document). The previous user's view must still be cleared.
+    await run(`
+      const oldRemote = driveTest.remoteDocument();
+      driveTest.setRemoteDocument({
+        ...oldRemote,
+        documentId: 'other-document',
+        lists: [{ ...oldRemote.lists[0], title: 'Other account list' }],
+        activeListId: oldRemote.lists[0].id,
+      });
+      driveTest.mode = 'wrong-account';
+    `);
+    await connectFirstTime();
+    assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), 'other');
+    await starredSelected();
   });
 });

@@ -22,7 +22,6 @@ export const createEmptyDocument = (): AppDocument => ({
   documentId: generateUUID(),
   updatedAt: new Date().toISOString(),
   lists: [],
-  activeListId: '',
   syncMetadata: { ...DEFAULT_SYNC_METADATA },
 });
 
@@ -75,15 +74,19 @@ export const isAppDocument = (value: unknown): value is AppDocument => {
   const { documentVersion } = value.syncMetadata;
   return (
     (value.version == null || (typeof value.version === 'number' && Number.isInteger(value.version))) &&
-    (value.activeListId == null || typeof value.activeListId === 'string') &&
     (documentVersion == null || (typeof documentVersion === 'number' && Number.isInteger(documentVersion)))
   );
 };
 
+const withoutLegacyNavigation = (document: AppDocument & { activeListId?: unknown }): AppDocument => {
+  const content = { ...document };
+  delete content.activeListId;
+  return content;
+};
+
 export const migrateDocument = (document: AppDocument): AppDocument => ({
-  ...document,
+  ...withoutLegacyNavigation(document),
   version: document.version ?? 1,
-  activeListId: document.activeListId ?? '',
   lists: document.lists.map((list) => ({
     ...list,
     color: isListColor(list.color) ? list.color : DEFAULT_LIST_COLOR,
@@ -101,7 +104,7 @@ export const markDocumentSynced = (
   remoteRevision: string,
   syncedAt = new Date().toISOString()
 ): AppDocument => ({
-  ...document,
+  ...withoutLegacyNavigation(document),
   syncMetadata: {
     documentVersion: document.syncMetadata.documentVersion,
     isDirty: false,

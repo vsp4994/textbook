@@ -5,6 +5,8 @@ import { createServer } from 'vite';
 let server;
 let syncAgainstRemote;
 let mergeDocuments;
+let documentsHaveSameContent;
+let migrateDocument;
 let createGoogleApiService;
 let createGoogleDriveSyncService;
 let createGoogleAuthSession;
@@ -15,7 +17,8 @@ before(async () => {
   // Use the app's existing TypeScript transformer and Node's built-in test runner.
   server = await createServer({ configFile: false, server: { middlewareMode: true, ws: false } });
   ({ syncAgainstRemote } = await server.ssrLoadModule('/src/sync/syncAgainstRemote.ts'));
-  ({ mergeDocuments } = await server.ssrLoadModule('/src/sync/documentMerge.ts'));
+  ({ mergeDocuments, documentsHaveSameContent } = await server.ssrLoadModule('/src/sync/documentMerge.ts'));
+  ({ migrateDocument } = await server.ssrLoadModule('/src/utils/documentUtils.ts'));
   ({ createGoogleApiService } = await server.ssrLoadModule('/src/api/googleApiService.ts'));
   ({ createGoogleDriveSyncService } = await server.ssrLoadModule('/src/googleDriveSync.ts'));
   ({
@@ -33,7 +36,6 @@ const document = (lists = [list('shared')]) => ({
   documentId: 'textbook',
   updatedAt: '2026-01-02T00:00:00Z',
   lists,
-  activeListId: lists[0]?.id ?? '',
   syncMetadata: {
     lastSyncedAt: '2026-01-02T00:00:00Z',
     remoteRevision: '1',
@@ -98,6 +100,82 @@ test('local edits reuse the base and verify the Drive version before uploading',
   assert.deepEqual(uploads[0].lists, local.lists);
   assert.equal(uploads[0].syncMetadata.remoteFileId, undefined);
   assert.equal(result.syncedDocument.syncMetadata.remoteRevision, '3');
+});
+
+const nestedTaskDocument = () => {
+  const category = {
+    id: 'category', title: 'Category', collapsed: false, showCheckboxes: true,
+    sortCheckedToBottom: false, items: [], subcategories: [], depth: 1,
+  };
+  category.subcategories.push({
+    ...category, id: 'nested', title: 'Nested', depth: 2, subcategories: [],
+    items: [{ id: 'task', title: 'Task', description: 'Note', completed: true, starred: true }],
+  });
+  return document([{ ...list('shared'), categories: [category] }, list('second')]);
+};
+
+test('legacy navigation is ignored on download and in cached comparisons; only later edits upload', async (t) => {
+  const local = nestedTaskDocument();
+  const legacyRemote = { ...local, activeListId: 'second' };
+  const legacyBase = {
+    ...local, activeListId: 'shared',
+    syncMetadata: { ...local.syncMetadata, remoteFileId: 'primary' },
+  };
+  assert.equal(documentsHaveSameContent(legacyRemote, legacyBase), true);
+
+  const fetchMock = t.mock.method(globalThis, 'fetch', async (url) => {
+    const request = new URL(url);
+    if (request.searchParams.get('alt') === 'media') return Response.json(legacyRemote);
+    return Response.json(request.pathname.endsWith('/files') ? { files: [file()] } : file());
+  });
+  const drive = createGoogleDriveSyncService(createGoogleApiService({
+    getAccessToken: () => 'valid',
+    onUnauthorized: () => assert.fail('Unexpected authorization error'),
+  }));
+  const result = await syncAgainstRemote(drive, local, null);
+  assert.equal(fetchMock.mock.callCount(), 3);
+  assert.ok(fetchMock.mock.calls.every(({ arguments: [, init] }) => (init.method ?? 'GET') === 'GET'));
+  assert.equal(Object.hasOwn(result.syncedDocument, 'activeListId'), false);
+  assert.deepEqual(result.syncedDocument.lists, local.lists);
+  assert.equal(result.syncedDocument.documentId, local.documentId);
+
+  const { service, calls, uploads } = mockDrive();
+  await syncAgainstRemote(service, local, legacyBase);
+  assert.deepEqual(calls, ['list']);
+
+  // Even the first-upload path strips legacy navigation if given an old snapshot.
+  const newDrive = mockDrive({ files: [] });
+  await syncAgainstRemote(newDrive.service, legacyRemote, null);
+  assert.equal(Object.hasOwn(newDrive.uploads[0], 'activeListId'), false);
+  assert.deepEqual(newDrive.uploads[0].lists, local.lists);
+
+  const edited = structuredClone(local);
+  edited.lists[0].categories[0].subcategories[0].items[0].completed = false;
+  await syncAgainstRemote(service, edited, legacyBase);
+  assert.deepEqual(calls.slice(1), ['list', 'metadata:primary', 'upload:primary']);
+  assert.equal(Object.hasOwn(uploads[0], 'activeListId'), false);
+  assert.deepEqual(uploads[0].lists, edited.lists);
+});
+
+test('normalizing legacy navigation preserves the timestamp, identity and dirty revision', () => {
+  const document = nestedTaskDocument();
+  document.syncMetadata = { ...document.syncMetadata, documentVersion: 23, isDirty: true };
+  const legacy = { ...document, activeListId: 'second' };
+  assert.deepEqual(migrateDocument(legacy), document);
+  assert.equal(legacy.activeListId, 'second');
+});
+
+test('concurrent changes to a nested task preserve both the checked and starred edits', () => {
+  const original = nestedTaskDocument();
+  const local = structuredClone(original);
+  const remote = structuredClone(original);
+  const task = (document) => document.lists[0].categories[0].subcategories[0].items[0];
+  task(local).completed = false;
+  task(remote).starred = false;
+
+  assert.deepEqual(task(mergeDocuments(original, local, remote)), {
+    ...task(original), completed: false, starred: false,
+  });
 });
 
 test('remote-only edits apply without upload, including reordering with clock skew', async () => {

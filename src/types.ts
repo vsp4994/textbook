@@ -42,13 +42,10 @@ export interface AppDocument {
   documentId: string;
   updatedAt: string;
   lists: TodoList[];
-  activeListId: string;
   syncMetadata: SyncMetadata;
 }
 
-// Synthetic list id used by the always-visible "Starred" view in the left nav.
-// No real TodoList row owns this id, so it is never persisted as a list or as
-// the document's activeListId — navigating to it is purely in-memory.
+// In-memory navigation id for the Starred view; no real list owns it.
 export const STARRED_LIST_ID = '__starred__';
 
 export interface DriveUser {

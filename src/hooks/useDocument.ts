@@ -60,51 +60,19 @@ export const useDocument = (): UseDocumentReturn => {
   const ownerUserIdRef = useRef<string | null>(null);
   const persistedDocumentRef = useRef<AppDocument | null>(null);
 
-  // Active-list navigation is in-memory state: the Starred view lives at the
-  // synthetic STARRED_LIST_ID, which is never persisted on the document, so it
-  // must survive document updates (see setDocumentState below). Track the value
-  // in a ref so setters always read the latest navigation target.
-  const activeListIdRef = useRef('');
+  const setDocumentState = useCallback((document: AppDocument) => {
+    docRef.current = document;
+    setDoc(document);
 
-  const updateActiveListId = useCallback((id: string) => {
-    activeListIdRef.current = id;
-    setActiveListId(id);
+    // Sync may finish after the user navigates. Reconcile against the latest
+    // selection, without restoring a view from the document snapshot.
+    setActiveListId((currentListId) => {
+      if (document.lists.length === 0) return '';
+      return document.lists.some((list) => list.id === currentListId)
+        ? currentListId
+        : STARRED_LIST_ID;
+    });
   }, []);
-
-  const setDocumentState = useCallback(
-    (document: AppDocument) => {
-      docRef.current = document;
-      setDoc(document);
-
-      // Preserve the Starred view across document updates. Mutations made while
-      // viewing "Starred" (check / delete / star) re-set the document's real
-      // activeListId — the synthetic id in use here is never persisted — so
-      // without this guard the user would be yanked back to the last-visited
-      // list after every edit.
-      const currentListId = activeListIdRef.current;
-
-      const currentListExists = document.lists.some(
-        (list) => list.id === currentListId
-      );
-
-      const savedListExists = document.lists.some(
-        (list) => list.id === document.activeListId
-      );
-
-      let nextActiveListId = document.lists[0]?.id ?? '';
-
-      if (savedListExists) {
-        nextActiveListId = document.activeListId;
-      }
-
-      if (currentListExists || currentListId === STARRED_LIST_ID) {
-        nextActiveListId = currentListId;
-      }
-
-      updateActiveListId(nextActiveListId);
-    },
-    [updateActiveListId]
-  );
 
   const persistDocument = useCallback(async (document: AppDocument, userId: string | null) => {
     const saved = userId
@@ -165,8 +133,7 @@ export const useDocument = (): UseDocumentReturn => {
     (updatedDocument: AppDocument, isUserAction = true) => {
       const currentDocument = docRef.current;
       if (!currentDocument) return;
-      // This is also an in-memory revision guard. Increment for UI-only persisted changes too
-      // so an in-flight sync can never replace a newer local state snapshot.
+      // This is also an in-memory revision guard for newer local edits during sync.
       const nextVersion =
         currentDocument.syncMetadata.documentVersion + 1;
 
@@ -251,7 +218,6 @@ export const useDocument = (): UseDocumentReturn => {
           ownerUserIdRef.current = userId;
           setOwnerUserId(userId);
           setDocumentState(adoptedDocument);
-          updateActiveListId(adoptedDocument.activeListId);
           const cleanupResults = await Promise.all([
             dbStorage.deleteDocumentByKey(GUEST_DOC_ID_KEY),
             dbStorage.deleteLegacyDocument(),
@@ -289,7 +255,7 @@ export const useDocument = (): UseDocumentReturn => {
       await saveSnapshot(nextDocument);
       if (docRef.current === pendingDocument) setDocumentState(nextDocument);
     },
-    [setDocumentState, updateActiveListId]
+    [setDocumentState]
   );
 
   const resetAfterLogout = useCallback(async (userId: string, syncedDocument: AppDocument) => {
@@ -318,10 +284,9 @@ export const useDocument = (): UseDocumentReturn => {
     setOwnerUserId(null);
     persistedDocumentRef.current = emptyGuestDocument;
     setDocumentState(emptyGuestDocument);
-    updateActiveListId('');
     setIsDbAvailable(true);
     return true;
-  }, [setDocumentState, updateActiveListId]);
+  }, [setDocumentState]);
 
   return {
     doc,
@@ -329,7 +294,7 @@ export const useDocument = (): UseDocumentReturn => {
     ownerUserId,
     isLoading,
     isDbAvailable,
-    setActiveListId: updateActiveListId,
+    setActiveListId,
     updateDocument,
     getCurrentDocument,
     getDocumentOwner,

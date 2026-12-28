@@ -187,24 +187,12 @@ export const mergeDocuments = (
   }
   const lists = mergeById(base?.lists, local.lists, remote.lists, hasBase, preferLocal, mergeTodoList);
 
-  const preferredActiveListId = chooseValue(
-    base?.activeListId,
-    local.activeListId,
-    remote.activeListId,
-    hasBase,
-    preferLocal
-  );
-  const activeListId = lists.some((list) => list.id === preferredActiveListId)
-    ? preferredActiveListId
-    : lists[0]?.id ?? '';
-
   return {
     version: Math.max(local.version, remote.version, base?.version ?? 1),
     // Once a remote document exists, keep its identity while merging local content into it.
     documentId: remote.documentId || local.documentId,
     updatedAt: new Date().toISOString(),
     lists,
-    activeListId,
     syncMetadata: {
       lastSyncedAt: local.syncMetadata.lastSyncedAt ?? remote.syncMetadata.lastSyncedAt,
       remoteRevision: local.syncMetadata.remoteRevision ?? remote.syncMetadata.remoteRevision,
@@ -220,12 +208,18 @@ export const mergeDocuments = (
 };
 
 export const documentsHaveSameContent = (left: AppDocument, right: AppDocument): boolean => {
-  const withoutSyncMetadata = (document: AppDocument) => ({
-    version: document.version,
-    documentId: document.documentId,
-    lists: document.lists,
-    activeListId: document.activeListId,
-  });
+  const serializeContent = ({ version, documentId, lists }: AppDocument) =>
+    JSON.stringify({ version, documentId, lists }, (_key, value: unknown) => {
+      // Merge can rebuild a category with its keys in a different order.
+      // Only array order (lists, categories, tasks) is part of the content.
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return value;
+      const entries = Object.entries(value);
+      entries.sort(([leftKey], [rightKey]) => {
+        if (leftKey === rightKey) return 0;
+        return leftKey < rightKey ? -1 : 1;
+      });
+      return Object.fromEntries(entries);
+    });
 
-  return deepEqual(withoutSyncMetadata(left), withoutSyncMetadata(right));
+  return serializeContent(left) === serializeContent(right);
 };

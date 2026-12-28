@@ -335,12 +335,11 @@ const AppContent = ({ document }: AppContentProps) => {
         throw new Error('Your active document changed during import. Please try again.');
       }
 
-      setActiveListId(list.id);
       updateDocument({
         ...latestDocument,
         lists: [...latestDocument.lists, list],
-        activeListId: list.id,
       });
+      setActiveListId(list.id);
 
       const skipped = skippedDuplicates
         ? t('import.duplicatesSkipped', { count: skippedDuplicates })
@@ -424,12 +423,11 @@ const AppContent = ({ document }: AppContentProps) => {
       categories: [],
     };
 
-    setActiveListId(newList.id);
     updateDocument({
       ...doc,
       lists: [...doc.lists, newList],
-      activeListId: newList.id,
     });
+    setActiveListId(newList.id);
   };
 
   const handleDeleteList = (listId: string) => {
@@ -447,13 +445,9 @@ const AppContent = ({ document }: AppContentProps) => {
       message: t('modal.deleteList.message', { title: target.title }),
       onConfirm: () => {
         const remainingLists = doc.lists.filter((list) => list.id !== listId);
-        const fallbackListId = remainingLists[0]?.id ?? '';
-
-        setActiveListId(fallbackListId);
         updateDocument({
           ...doc,
           lists: remainingLists,
-          activeListId: fallbackListId,
         });
       },
       confirmLabel: t('modal.confirmDelete'),
@@ -688,6 +682,7 @@ const AppContent = ({ document }: AppContentProps) => {
 
     setMoveEntity(null);
     setOpenDropdownId(null);
+    updateDocument(outcome.document);
     setActiveListId(outcome.targetListId);
 
     // Reveal the moved entity in its new home (see handleSearchNavigate). A
@@ -703,8 +698,6 @@ const AppContent = ({ document }: AppContentProps) => {
       focusTodoId: outcome.focusTodoId,
     });
     scheduleSearchRevealClear(0);
-
-    updateDocument({ ...outcome.document, activeListId: outcome.targetListId }, true);
 
     showToast(
       'success',
@@ -766,6 +759,10 @@ const AppContent = ({ document }: AppContentProps) => {
           : list
       );
 
+      updateDocument({
+        ...latestDocument,
+        lists: updatedLists,
+      });
       setActiveListId(targetList.id);
       const token = searchRevealTokenRef.current + 1;
       searchRevealTokenRef.current = token;
@@ -775,11 +772,6 @@ const AppContent = ({ document }: AppContentProps) => {
         expandCategoryIds: destination.categoryPath,
         focusTodoId: task.id,
         shouldHighlight: true,
-      });
-      updateDocument({
-        ...latestDocument,
-        lists: updatedLists,
-        activeListId: targetList.id,
       });
       setSaveLinkState(null);
       scheduleSearchRevealClear(4000);
@@ -935,14 +927,8 @@ const AppContent = ({ document }: AppContentProps) => {
     updateDocument({ ...doc, lists: reordered });
   };
 
-  const handleTabClick = (listId: string) => {
-    setActiveListId(listId);
-    if (!doc) return;
-    updateDocument({ ...doc, activeListId: listId }, false);
-  };
-
   const handleSelectList = (listId: string) => {
-    handleTabClick(listId);
+    setActiveListId(listId);
     setTabMenuOpen(false);
   };
 
@@ -1045,7 +1031,7 @@ const AppContent = ({ document }: AppContentProps) => {
     const targetId = navIds[navIds.indexOf(activeListId) + direction];
     if (targetId === undefined) return;
     if (targetId === STARRED_LIST_ID) handleStarredClick();
-    else handleTabClick(targetId);
+    else setActiveListId(targetId);
   };
   const appBodyRef = useHorizontalSwipe({
     enabled:
@@ -1125,7 +1111,7 @@ const AppContent = ({ document }: AppContentProps) => {
           <div className={`starred-wrapper${slideFrom === 'left' ? ' slide-from-left' : ''}`}>
             <StarredList
               entries={starredEntries}
-              onOpenList={handleTabClick}
+              onOpenList={setActiveListId}
               renderTodoItem={renderTodoItem}
             />
           </div>
@@ -1182,7 +1168,7 @@ const AppContent = ({ document }: AppContentProps) => {
             <button
               key={list.id}
               className={`tab-item mobile-list-tab ${list.id === activeListId ? 'active' : ''}`}
-              onClick={() => handleTabClick(list.id)}
+              onClick={() => setActiveListId(list.id)}
               type="button"
             >
               <span className="mobile-tab-title">{list.title}</span>
