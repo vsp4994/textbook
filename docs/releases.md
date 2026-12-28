@@ -6,7 +6,7 @@ and document versions: do not change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.1**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.2**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -32,6 +32,14 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.2
+
+Release date: 28 December 2026.
+
+- Open Starred on a fresh launch or reload, and keep the selected list when the app resumes or Google Drive sync finishes.
+- Switch between lists without writing to local storage, triggering Drive sync, or opening a reconnect prompt. Content edits continue to sync normally.
+- Show the version from `package.json` on all six English and French public pages. The Privacy and Terms pages also show the deployment build date in the page’s language.
 
 ## Release 2026.53.1
 
