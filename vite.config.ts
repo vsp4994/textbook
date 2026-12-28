@@ -1,7 +1,65 @@
-import { defineConfig } from 'vite'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import packageJson from './package.json' with { type: 'json' }
+
+const PUBLIC_HTML_PAGES = ['about.html', 'privacy.html', 'terms.html'].flatMap(
+  (page) => [page, `fr/${page}`],
+)
+
+// Capture the build date once so all published policies use the same UTC day.
+const PUBLIC_PAGE_DATE = new Date()
+
+const renderPublicPage = async (publicDir: string, page: string): Promise<string> => {
+  const template = await readFile(resolve(publicDir, page), 'utf8')
+  const locale = page.startsWith('fr/') ? 'fr-FR' : 'en-GB'
+  const localizedDate = new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(PUBLIC_PAGE_DATE)
+
+  return template
+    .replaceAll('%APP_VERSION%', packageJson.version)
+    .replaceAll('%RELEASE_DATE%', localizedDate)
+}
+
+const versionPublicPages = (): Plugin => {
+  let publicDir: string
+
+  return {
+    name: 'textbook-public-page-version',
+    configResolved(config) {
+      publicDir = config.publicDir
+    },
+    configureServer({ config, middlewares }) {
+      middlewares.use(async (request, response, next) => {
+        const pathname = request.url?.split('?', 1)[0]
+        const page = PUBLIC_HTML_PAGES.find((path) => pathname === `${config.base}${path}`)
+        if (!page || (request.method !== 'GET' && request.method !== 'HEAD')) return next()
+
+        try {
+          const html = await renderPublicPage(publicDir, page)
+          response.setHeader('Content-Type', 'text/html; charset=utf-8')
+          response.setHeader('Cache-Control', 'no-cache')
+          response.end(request.method === 'HEAD' ? undefined : html)
+        } catch (error) {
+          next(error)
+        }
+      })
+    },
+    async generateBundle() {
+      // Vite normally copies public files verbatim. Emit the rendered pages
+      // at the same paths before Workbox precaches the production output.
+      for (const page of PUBLIC_HTML_PAGES) {
+        this.emitFile({ type: 'asset', fileName: page, source: await renderPublicPage(publicDir, page) })
+      }
+    },
+  }
+}
 
 export default defineConfig({
   define: {
@@ -9,6 +67,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    versionPublicPages(),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {

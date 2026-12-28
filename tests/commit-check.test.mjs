@@ -25,19 +25,22 @@ const createFixture = async (context) => {
     });
   };
   const stageRelease = async () => {
+    for (const language of ['', 'fr/']) {
+      for (const page of ['about', 'privacy', 'terms']) {
+        await write(`public/${language}${page}.html`, 'Version %APP_VERSION%. TextBook · %APP_VERSION%');
+      }
+    }
+    git('add', 'public');
+    git('-c', 'user.name=Hook Test', '-c', 'user.email=hook-test@example.invalid',
+      '-c', 'commit.gpgsign=false', 'commit', '-qm', 'test: add public templates');
     await write('package.json', JSON.stringify({ version: VERSION }));
     await write('package-lock.json', JSON.stringify({
       version: VERSION,
       packages: { '': { version: VERSION } },
     }));
-    for (const language of ['', 'fr/']) {
-      for (const page of ['about', 'privacy', 'terms']) {
-        await write(`public/${language}${page}.html`, `Version ${VERSION}. TextBook · ${VERSION}`);
-      }
-    }
     await write('docs/releases.md', `The current application version is **${VERSION}**\n## Release ${VERSION}\n## Release 2026.51.4`);
     await write('docs/production-readiness.md', `# Public availability — ${VERSION}`);
-    git('add', 'package.json', 'package-lock.json', 'public', 'docs');
+    git('add', 'package.json', 'package-lock.json', 'docs');
   };
   return { directory, git, write, check, stageRelease };
 };
@@ -53,15 +56,17 @@ test('normal commits validate only the subject and allow message bodies', async 
   }
 });
 
-test('release commits require all ten staged files', async (context) => {
+test('release commits require the package files and release docs to be staged', async (context) => {
   const fixture = await createFixture(context);
+  await fixture.stageRelease();
+  fixture.git('reset', '--quiet', 'HEAD', '--', 'package.json', 'docs/releases.md');
   const result = await fixture.check(`tag: v${VERSION}`);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /package\.json: must be changed and staged/);
-  assert.match(result.stderr, /public\/fr\/terms\.html: must be changed and staged/);
+  assert.match(result.stderr, /docs\/releases\.md: must be changed and staged/);
 });
 
-test('consistent staged release passes even when working files differ', async (context) => {
+test('release passes with unchanged templates and uses staged files over working files', async (context) => {
   const fixture = await createFixture(context);
   await fixture.stageRelease();
   await fixture.write('package.json', '{"version":"wrong"}');
@@ -72,12 +77,12 @@ test('consistent staged release passes even when working files differ', async (c
 test('unstaged fixes cannot hide mismatched staged versions', async (context) => {
   const fixture = await createFixture(context);
   await fixture.stageRelease();
-  await fixture.write('public/fr/about.html', `Version ${VERSION}. TextBook · 2026.51.4`);
+  await fixture.write('public/fr/about.html', 'Version %APP_VERSION%. TextBook · 2026.51.4');
   fixture.git('add', 'public/fr/about.html');
-  await fixture.write('public/fr/about.html', `Version ${VERSION}`);
+  await fixture.write('public/fr/about.html', 'Version %APP_VERSION%. TextBook · %APP_VERSION%');
   const result = await fixture.check(`tag: v${VERSION}`);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /public\/fr\/about\.html: every displayed application version/);
+  assert.match(result.stderr, /public\/fr\/about\.html: every displayed application version must use %APP_VERSION%/);
 });
 
 test('release check catches nested lockfile and current documentation mismatches', async (context) => {

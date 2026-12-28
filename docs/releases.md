@@ -6,7 +6,7 @@ and document versions: do not change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.51.8**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.1**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -32,6 +32,16 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.1
+
+Release date: 28 December 2026.
+
+- Open Starred on a fresh launch or reload, and keep the selected view when
+  resuming the running app or completing a Google Drive sync.
+- Keep list navigation in memory so switching views does not write to IndexedDB,
+  trigger sync, or prompt for Google authorization. Existing documents remain
+  readable, and content edits continue to sync.
 
 ## Release 2026.51.8
 
@@ -116,12 +126,13 @@ Normal commit subjects must use `feat:`, `fix:`, `config:`, `wip:`,
 `refacto:`, or `test:` followed by a message. Their release files are not checked.
 
 Release commits must use exactly `tag: vYYYY.WW.REVISION` (for example,
-`tag: v2026.51.8`). All ten release files must be changed and staged:
-`package.json`, `package-lock.json`, the six English/French public HTML pages,
-`docs/releases.md`, and `docs/production-readiness.md`. The check validates
-the staged versions, including both lockfile versions, every displayed public-page
-version, the current-version declaration and release heading in this document,
-and the public-availability heading. Historical release sections may remain.
+`tag: v2026.53.1`). Stage changes to `package.json`, `package-lock.json`,
+`docs/releases.md`, and `docs/production-readiness.md`. The hook checks these
+versions and verifies that the six public HTML pages use `%APP_VERSION%`
+placeholders. Vite fills those placeholders from `package.json` in development
+and in the published HTML. The Privacy and Terms pages also display the UTC
+date of the deployment build, formatted in English or French. Historical
+release sections may remain.
 
 Create the actual Git tag after the commit; the deployment workflow verifies
 that it matches `package.json`. Local hooks can be bypassed with Git's
@@ -133,13 +144,12 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.51.8 --no-git-tag-version
+   npm version 2026.53.1 --no-git-tag-version
    ```
 
-3. Update version references/content in the English public pages, their French
-   counterparts in `public/fr/`, and release documentation. Update the current-version
-   declaration above and add a `## Release <version>` section with brief bullets
-   describing the release's features and fixes; retain previous release sections.
+3. Update the current-version declaration and public-availability heading, and
+   add a `## Release <version>` section with brief release notes. Retain previous
+   release sections. Edit the public pages only when their content changes.
 4. Run lint, tests and build, then manually test the UI and public URLs.
 5. Commit both package files with the release changes and merge to `main`.
 6. Tag that exact tested commit using the package version and push that specific

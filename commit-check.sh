@@ -33,14 +33,16 @@ const version = process.argv[2];
 const requiredFiles = [
   'package.json',
   'package-lock.json',
+  'docs/releases.md',
+  'docs/production-readiness.md',
+];
+const publicPages = [
   'public/about.html',
   'public/privacy.html',
   'public/terms.html',
   'public/fr/about.html',
   'public/fr/privacy.html',
   'public/fr/terms.html',
-  'docs/releases.md',
-  'docs/production-readiness.md',
 ];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
@@ -67,14 +69,6 @@ try {
       continue;
     }
 
-    if (path.startsWith('public/')) {
-      const displayedVersions = [...content.matchAll(/\b(?:TextBook(?:\s*·)?|Version)\s+(\d+\.\d+\.\d+)\b/g)];
-      if (displayedVersions.length === 0 || displayedVersions.some((match) => match[1] !== version)) {
-        errors.push(`${path}: every displayed application version must be ${version}.`);
-      }
-      continue;
-    }
-
     if (path === 'docs/releases.md') {
       if (!content.includes(`The current application version is **${version}**`)) {
         errors.push(`${path}: current application version must be ${version}.`);
@@ -90,11 +84,20 @@ try {
     }
   }
 
+  for (const path of publicPages) {
+    const displayedVersions = [...git('show', `:${path}`).matchAll(
+      /\b(?:TextBook(?:\s*·)?|Version)\s+(%APP_VERSION%|\d+\.\d+(?:\.\d+)?\b)/g,
+    )];
+    if (displayedVersions.length === 0 || displayedVersions.some((match) => match[1] !== '%APP_VERSION%')) {
+      errors.push(`${path}: every displayed application version must use %APP_VERSION%.`);
+    }
+  }
+
   if (errors.length > 0) {
     console.error(`❌ Release v${version} is not ready:\n${errors.map((error) => `- ${error}`).join('\n')}`);
     process.exitCode = 1;
   } else {
-    console.log(`✅ All 10 staged release files match v${version}.`);
+    console.log(`✅ Staged release files match v${version}; public pages use the package version.`);
     console.log(`After committing, create and push v${version}; deployment verifies the actual tag.`);
   }
 } catch (error) {

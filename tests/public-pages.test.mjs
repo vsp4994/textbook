@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
+import { build, createServer } from 'vite';
 
 const readProjectFile = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const PUBLIC_PAGES = ['about', 'privacy', 'terms'];
@@ -24,7 +27,13 @@ for (const language of ['en', 'fr']) {
       assert.match(html, /src="\.\.?\/app-icon-192\.png"/);
       assert.match(html, /src="\.\.?\/legal-page\.js" defer/);
       assert.match(html, /href="mailto:vsp4994@gmail\.com"/);
-      assert.ok(html.includes(packageJson.version));
+      const displayedVersions = [...html.matchAll(
+        /\b(?:TextBook(?:\s*·)?|Version)\s+(%APP_VERSION%|\d+\.\d+(?:\.\d+)?\b)/g,
+      )].map(([, version]) => version);
+      assert.deepEqual(displayedVersions, ['%APP_VERSION%', '%APP_VERSION%']);
+      if (page !== 'about') {
+        assert.ok(html.includes(language === 'fr' ? 'Mise à jour le %RELEASE_DATE%.' : 'Updated %RELEASE_DATE%.'));
+      }
       assert.doesNotMatch(html, /accounts\.google\.com\/gsi/);
 
       for (const [, attribute, url] of html.matchAll(/\b(href|src)="([^"]+)"/g)) {
@@ -37,6 +46,49 @@ for (const language of ['en', 'fr']) {
     });
   }
 }
+
+test('dev and production HTML render the package version and localized UTC date before JavaScript runs', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'textbook-public-pages-'));
+  const outDir = join(directory, 'dist');
+  let server;
+  t.after(async () => {
+    await server?.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  const startedAt = new Date();
+  server = await createServer({
+    cacheDir: join(directory, 'vite'),
+    server: { host: '127.0.0.1', port: 0, ws: false },
+  });
+  await server.listen();
+  const baseUrl = `http://127.0.0.1:${server.httpServer.address().port}/textbook/`;
+
+  await build({ logLevel: 'error', build: { outDir } });
+  const finishedAt = new Date();
+  const worker = await readFile(join(outDir, 'sw.js'), 'utf8');
+
+  for (const prefix of ['', 'fr/']) {
+    const formatDate = new Intl.DateTimeFormat(prefix === 'fr/' ? 'fr-FR' : 'en-GB', {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    });
+    for (const page of PUBLIC_PAGES) {
+      const path = `${prefix}${page}.html`;
+      const template = await readProjectFile(`public/${path}`);
+      // Dev and build may start on different UTC days when running at midnight.
+      const expected = [startedAt, finishedAt].map((date) => template
+        .replaceAll('%APP_VERSION%', packageJson.version)
+        .replaceAll('%RELEASE_DATE%', formatDate.format(date)));
+      const response = await fetch(new URL(`${path}?theme=dark&embedded=1`, baseUrl));
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type'), /text\/html/);
+      assert.ok(expected.includes(await response.text()), `${path} renders in development`);
+      assert.ok(expected.includes(await readFile(join(outDir, path), 'utf8')), `${path} renders in production`);
+      assert.ok(worker.includes(`"${path}"`), `${path} is precached`);
+    }
+  }
+});
 
 const runPublicPage = ({
   language = 'en',
