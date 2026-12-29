@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../components';
 import { GlobalSearch, type SearchResult } from '../search';
 import { useDriveSync } from '../sync/DriveSyncContext';
@@ -7,8 +7,14 @@ import type { AppDocument, SyncStatus } from '../types';
 import { ThemeToggle } from './ThemeToggle';
 import { PublicLinks } from './PublicLinks';
 import type { PublicPage } from './PublicInformationModal';
+import type { LedgerSearchOptions } from '../search/useLedgerSearch';
+import { useMediaQuery, WEB_VIEW_QUERY } from '../hooks/useMediaQuery';
+import { MobileSyncAccount } from './MobileSyncAccount';
+import { LEDGER_HEADER_STATUS, type LedgerSyncStatus } from '../features/ledger/ledgerStatus';
 
-interface SyncPanelProps {
+interface SyncPanelProps extends LedgerSearchOptions {
+  ledgerSyncStatus: LedgerSyncStatus | null;
+  scopeSwitch: ReactNode;
   document: AppDocument | null;
   isDbAvailable: boolean;
   isSavingSharedLink: boolean;
@@ -37,8 +43,9 @@ const STATUS_CLASS_NAMES = {
   error: 'state-sync-failed',
 } as const;
 
-export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearchNavigate, mobileSearchContainer, onOpenPublicPage }: SyncPanelProps) => {
+export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearchNavigate, mobileSearchContainer, onOpenPublicPage, getLedgerSearchAccess, scopeSwitch, ledgerSyncStatus }: SyncPanelProps) => {
   const { t } = useI18n();
+  const isWebView = useMediaQuery(WEB_VIEW_QUERY);
   const {
     status,
     errorMessage,
@@ -52,6 +59,9 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
   const reconnectDialogRef = useRef<HTMLDialogElement>(null);
   const reconnectTitleId = useId();
   const reconnectMessageId = useId();
+  const headerStatus = ledgerSyncStatus ? LEDGER_HEADER_STATUS[ledgerSyncStatus] : {
+    status, label: STATUS_LABEL_KEYS[status],
+  };
 
   const isBusy = status === 'connecting' || status === 'syncing' || isLogoutPending;
   const needsReconnect = hasAccount && status === 'reauth-required';
@@ -86,14 +96,23 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
     }
   };
 
-  return (
-    <div className="sync-panel">
-      <div className="sync-panel__account">
+  const syncAlerts = (
+    <>
+      {errorMessage && <div className="db-alert">{localizeErrorMessage(t, errorMessage)}</div>}
+      {!isDbAvailable && (
+        <div className="db-alert">
+          <Icon name="ri-alert-line" /> {t('sync.indexedDbUnavailable')}
+        </div>
+      )}
+    </>
+  );
+  const accountContent = (
+    <>
         <div className="sync-status" aria-live="polite">
           <img className="app-brand-icon" src={`${import.meta.env.BASE_URL}app-icon-192.png`} alt="TextBook" width="32" height="32" />
-          <span className={`status-badge ${STATUS_CLASS_NAMES[status]}`}>{t(STATUS_LABEL_KEYS[status])}</span>
+          <span className={`status-badge ${STATUS_CLASS_NAMES[headerStatus.status]}`}>{t(headerStatus.label)}</span>
 
-          {document?.syncMetadata.lastSyncedAt && (
+          {!ledgerSyncStatus && document?.syncMetadata.lastSyncedAt && (
             <span className="timestamp">
               {new Date(document.syncMetadata.lastSyncedAt).toLocaleTimeString()}
             </span>
@@ -115,6 +134,7 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
               title={t('sync.connectTitle')}
             >
               <Icon name="ri-plug-line" />
+              {!isWebView && t('sync.connectTitle')}
             </button>
           )}
 
@@ -127,6 +147,7 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
               title={t('sync.reconnectDrive')}
             >
               <Icon name="ri-refresh-line" />
+              {!isWebView && t('sync.reconnectDrive')}
             </button>
           )}
 
@@ -139,6 +160,7 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
               title={t('sync.retryTitle')}
             >
               <Icon name="ri-refresh-line" />
+              {!isWebView && t('sync.retryTitle')}
             </button>
           )}
 
@@ -162,11 +184,32 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
               title={t('sync.logoutTitle')}
             >
               <Icon name="ri-logout-box-line" />
+              {!isWebView && t('sync.logoutTitle')}
             </button>
           )}
         </div>
-      </div>
-      <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer} />
+    </>
+  );
+
+  return (
+    <div className="sync-panel">
+      {isWebView ? (
+        <div className="sync-panel__account">
+          {accountContent}
+          {scopeSwitch}
+        </div>
+      ) : (
+        <>
+          <MobileSyncAccount user={rememberedUser} status={headerStatus.status} statusLabel={t(headerStatus.label)}
+            onOpenPublicPage={onOpenPublicPage}>
+            {accountContent}
+            {syncAlerts}
+          </MobileSyncAccount>
+          <div className="sync-panel__scope">{scopeSwitch}</div>
+        </>
+      )}
+      <GlobalSearch document={document} onNavigate={onSearchNavigate} mobileSearchContainer={mobileSearchContainer}
+        getLedgerSearchAccess={getLedgerSearchAccess} />
 
       <div className="sync-panel__preferences">
         <PublicLinks variant="header" onSelect={onOpenPublicPage} />
@@ -174,7 +217,7 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
         <ThemeToggle className="theme-toggle--web" />
       </div>
 
-      {errorMessage && <div className="db-alert">{localizeErrorMessage(t, errorMessage)}</div>}
+      {isWebView && syncAlerts}
 
       <dialog
         ref={reconnectDialogRef}
@@ -197,12 +240,6 @@ export const SyncPanel = ({ document, isDbAvailable, isSavingSharedLink, onSearc
           </div>
         </div>
       </dialog>
-
-      {!isDbAvailable && (
-        <div className="db-alert">
-          <Icon name="ri-alert-line" /> {t('sync.indexedDbUnavailable')}
-        </div>
-      )}
     </div>
   );
 };

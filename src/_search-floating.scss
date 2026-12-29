@@ -49,4 +49,9 @@ $button-shadow: 0 0 7px rgba(182, 177, 165, 0.505);
             cursor: not-allowed;
         }
     }
+
+    body > .btn.search-floating-button {
+        position: fixed;
+        bottom: max(#{$button-margin}, env(safe-area-inset-bottom));
+    }
 }

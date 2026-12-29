@@ -1,7 +1,8 @@
-import { type ChangeEvent, type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type CSSProperties, type ReactNode, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Category as CategoryComponent, EmptyState, Icon, ListEditorFields, Modal, MoveModal, ReorderList, SaveLinkModal, StarredList, Toast, TodoItem, type ToastSeverity } from './components';
 import { useDocument, type UseDocumentReturn } from './hooks/useDocument';
 import { useHorizontalSwipe, useIsMobileDevice, useTextPrompt } from './hooks';
+import { ScopeSwitch } from './components/ScopeSwitch';
 import { useKeyboardShortcuts } from './keyboard';
 import { DriveSyncProvider, useDriveSync } from './sync/DriveSyncContext';
 import { DEFAULT_LIST_COLOR, MAX_DEPTH, STARRED_LIST_ID, type AppDocument, type Category, type ListColor, type TodoItemType, type TodoList } from './types';
@@ -30,14 +31,14 @@ import {
 import { generateUUID } from './utils/uuid';
 import { SyncPanel } from './components/SyncPanel';
 import { ListSidebar } from './components/ListSidebar';
-import { ThemeToggle } from './components/ThemeToggle';
-import { PublicLinks } from './components/PublicLinks';
 import { PublicInformationModal, type PublicPage } from './components/PublicInformationModal';
 import type { SearchNavigationTarget, SearchResult } from './search';
 import { createImportedList } from './importTextbookJson';
 import { buildLinkDestinationSections } from './utils/linkDestinations';
 import type { LinkDestinationNode } from './utils/linkDestinations';
 import { readSharedLinkPayload } from './utils/sharedLink';
+import { getLedgerOwner, type LedgerAccess } from './features/ledger/ledgerAccess';
+import type { LedgerSyncStatus } from './features/ledger/ledgerStatus';
 import {
   I18nProvider,
   localizeErrorMessage,
@@ -46,6 +47,7 @@ import {
 } from './i18n';
 
 const DESTINATION_SUCCESS_TOAST_DURATION_MS = 10_000;
+const LedgerScope = lazy(async () => ({ default: (await import('./features/ledger/LedgerScope')).LedgerScope }));
 
 interface ToastState {
   severity: ToastSeverity;
@@ -174,6 +176,38 @@ const AppContent = ({ document }: AppContentProps) => {
   const hideToast = useCallback(() => setToast(null), []);
 
   const { t } = useI18n();
+  const { currentUser, status: driveStatus, getVerifiedAuthorization } = useDriveSync();
+  const [ledgerAccess, setLedgerAccess] = useState<LedgerAccess | null>(null);
+  const [ledgerSyncStatus, setLedgerSyncStatus] = useState<LedgerSyncStatus>('loading');
+  const [ledgerSearchTarget, setLedgerSearchTarget] = useState<{ entryId: string; accountId: string; token: number } | null>(null);
+  const getLedgerSearchAccess = useCallback((): LedgerAccess | null => {
+    const owner = getLedgerOwner(currentUser, ownerUserId, driveStatus);
+    if (!owner) return null;
+    const authorization = owner.isGoogleUser ? getVerifiedAuthorization(owner.ownerUserId) : null;
+    if (owner.isGoogleUser && !authorization) return null;
+    return { ...owner, authorization };
+  }, [currentUser, ownerUserId, driveStatus, getVerifiedAuthorization]);
+  const ledgerOwner = getLedgerOwner(currentUser, ownerUserId, driveStatus);
+  const closeLedger = useCallback(() => {
+    setLedgerAccess(null);
+    setLedgerSyncStatus('loading');
+    setLedgerSearchTarget(null);
+  }, []);
+  const isLedgerOpen = !isLoading && ledgerAccess !== null && ledgerAccess.key === ledgerOwner?.key;
+  if (ledgerAccess && !isLedgerOpen) {
+    setLedgerAccess(null);
+    setLedgerSyncStatus('loading');
+    setLedgerSearchTarget(null);
+  }
+
+  const openLedger = () => {
+    if (!ledgerOwner) return;
+    const authorization = ledgerOwner.isGoogleUser ? getVerifiedAuthorization(ledgerOwner.ownerUserId) : null;
+    if (ledgerOwner.isGoogleUser && !authorization) return;
+    setOpenDropdownId(null);
+    setTabMenuOpen(false);
+    setLedgerAccess({ ...ledgerOwner, authorization });
+  };
 
   const scheduleSearchRevealClear = (delayMs: number): void => {
     if (searchRevealClearTimerRef.current !== null) {
@@ -312,7 +346,7 @@ const AppContent = ({ document }: AppContentProps) => {
     } else if (tabRect.right > listRect.right) {
       tabList.scrollBy({ left: tabRect.right - listRect.right + padding, behavior: 'smooth' });
     }
-  }, [activeListId]);
+  }, [activeListId, isLedgerOpen]);
 
   const handleImportJson = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.currentTarget.files?.[0];
@@ -375,7 +409,6 @@ const AppContent = ({ document }: AppContentProps) => {
 
   const hasLists = doc ? doc.lists.length > 0 : false;
 
-  const { currentUser } = useDriveSync();
   const showDocDiagnostics =
     import.meta.env.DEV || currentUser?.emailAddress === 'vsp4994@gmail.com';
 
@@ -937,10 +970,20 @@ const AppContent = ({ document }: AppContentProps) => {
   // collapsed categories on the path are expanded once in session-only state so
   // the target becomes visible. The token makes each navigation a fresh reveal.
   const handleSearchNavigate = (result: SearchResult) => {
+    if (result.kind === 'entry') {
+      const access = getLedgerSearchAccess();
+      if (!access || access.key !== result.ownerKey) return;
+      if (!isLedgerOpen) setLedgerAccess(access);
+      setLedgerSearchTarget({ entryId: result.id, accountId: result.accountId, token: ++searchRevealTokenRef.current });
+      setOpenDropdownId(null);
+      setTabMenuOpen(false);
+      return;
+    }
     if (!doc) return;
     const targetList = doc.lists.find((list) => list.id === result.listId);
     if (!targetList) return;
 
+    if (isLedgerOpen) closeLedger();
     setActiveListId(result.listId);
     setOpenDropdownId(null);
 
@@ -1036,6 +1079,7 @@ const AppContent = ({ document }: AppContentProps) => {
   const appBodyRef = useHorizontalSwipe({
     enabled:
       !isLoading &&
+      !isLedgerOpen &&
       isMobileDevice &&
       hasLists &&
       !modalConfig.isOpen &&
@@ -1066,6 +1110,7 @@ const AppContent = ({ document }: AppContentProps) => {
     ignoreEditableTargets: false,
     enabled:
       !isLoading &&
+      !isLedgerOpen &&
       hasLists &&
       !modalConfig.isOpen &&
       !tabMenuOpen &&
@@ -1085,19 +1130,8 @@ const AppContent = ({ document }: AppContentProps) => {
 
   const activeList = getActiveList();
 
-  return (
-    <div className="app-container">
-      <nav className="app-header">
-        <SyncPanel
-          document={doc}
-          isDbAvailable={isDbAvailable}
-          isSavingSharedLink={pendingSharedLink !== null || saveLinkState !== null}
-          onSearchNavigate={handleSearchNavigate}
-          mobileSearchContainer={mobileSearchContainer}
-          onOpenPublicPage={openPublicPage}
-        />
-      </nav>
-
+  const listsContent = !isLedgerOpen && (
+    <>
       <ListSidebar
         lists={doc?.lists ?? []}
         activeListId={activeListId}
@@ -1228,13 +1262,6 @@ const AppContent = ({ document }: AppContentProps) => {
                 '--tab-menu-top': `${tabMenuPos.top}px`,
               } as CSSProperties}
             >
-              <div className="tab-options-theme">
-                <span className="app-version" title={t('app.version', { version: __APP_VERSION__ })}>
-                  v{__APP_VERSION__}
-                </span>
-                <ThemeToggle showLabel onSelect={() => setTabMenuOpen(false)} />
-              </div>
-              <PublicLinks variant="menu" onSelect={openPublicPage} />
               <button
                 className="tab-options-add-list"
                 onClick={() => {
@@ -1310,8 +1337,6 @@ const AppContent = ({ document }: AppContentProps) => {
           )}
         </div>
       </footer>
-
-      {publicPage && <PublicInformationModal page={publicPage} onClose={closePublicPage} />}
 
       {toast && (
         <Toast
@@ -1395,6 +1420,36 @@ const AppContent = ({ document }: AppContentProps) => {
           onMove={handleMoveConfirm}
         />
       )}
+    </>
+  );
+
+  return (
+    <div className="app-container">
+      <nav className="app-header">
+        <SyncPanel
+          document={doc}
+          isDbAvailable={isDbAvailable}
+          isSavingSharedLink={pendingSharedLink !== null || saveLinkState !== null}
+          onSearchNavigate={handleSearchNavigate}
+          mobileSearchContainer={mobileSearchContainer}
+          onOpenPublicPage={openPublicPage}
+          getLedgerSearchAccess={getLedgerSearchAccess}
+          ledgerSyncStatus={isLedgerOpen ? ledgerSyncStatus : null}
+          scopeSwitch={ledgerOwner && (
+            <ScopeSwitch value={isLedgerOpen ? 'ledger' : 'notes'}
+              onChange={(scope) => { if (scope === 'ledger') openLedger(); else closeLedger(); }} />
+          )}
+        />
+      </nav>
+
+      {isLedgerOpen ? (
+        <Suspense fallback={<div className="empty-state" role="status">{t('common.loading')}</div>}>
+          <LedgerScope key={ledgerAccess.key} access={ledgerAccess} onClose={closeLedger} searchTarget={ledgerSearchTarget}
+            onSyncStatusChange={setLedgerSyncStatus} />
+        </Suspense>
+      ) : listsContent}
+
+      {publicPage && <PublicInformationModal page={publicPage} onClose={closePublicPage} />}
     </div>
   );
 };

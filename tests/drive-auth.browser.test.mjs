@@ -66,7 +66,9 @@ const connectToTab = async (url) => {
 // Runs before TextBook starts. Google services are mocked; React, the native
 // dialog and IndexedDB are real.
 const installGoogleFixture = () => {
-  const fixture = window.driveTest = { mode: 'ok', prompts: [], calls: [], modalOpenings: 0, puts: 0 };
+  const fixture = window.driveTest = {
+    mode: 'ok', prompts: [], calls: [], modalOpenings: 0, puts: 0, ledgerCalls: [], ledgerDbOpens: 0,
+  };
   const dialog = () => document.querySelector('.sync-reconnect-dialog');
   fixture.isModalOpen = () => dialog()?.open === true;
   fixture.status = () => document.querySelector('.sync-status .status-badge')?.textContent;
@@ -77,10 +79,19 @@ const installGoogleFixture = () => {
     const version = Number(sessionStorage.getItem('mock-drive-version') ?? 0);
     sessionStorage.setItem('mock-drive-version', String(version + 1));
   };
+  fixture.ledgerDocument = () => JSON.parse(sessionStorage.getItem('mock-ledger-document'));
+  const open = IDBFactory.prototype.open;
+  IDBFactory.prototype.open = function (name, ...args) {
+    if (name === 'textbook-ledger') fixture.ledgerDbOpens += 1;
+    return open.call(this, name, ...args);
+  };
 
   const put = IDBObjectStore.prototype.put;
   IDBObjectStore.prototype.put = function (...args) {
     if (this.name === 'documents') fixture.puts += 1;
+    if (this.name === 'ledger-documents' && fixture.failLedgerPut) {
+      throw new DOMException('Test quota error', 'QuotaExceededError');
+    }
     return put.apply(this, args);
   };
 
@@ -135,6 +146,31 @@ const installGoogleFixture = () => {
 
     const resource = request.pathname.split('/').at(-1);
     const method = init.method ?? 'GET';
+    const body = method === 'POST' || method === 'PATCH' ? await init.body.text() : null;
+    const isLedger = request.searchParams.get('q')?.includes("'ledger.json'") ||
+      resource === 'ledger-file' || body?.includes('"name":"ledger.json"');
+    if (isLedger) {
+      fixture.ledgerCalls.push({ method, resource });
+      if (fixture.ledgerFailure) return new Response(null, { status: 503 });
+      if (fixture.ledgerGate && resource === 'files' && method === 'GET') {
+        await fixture.ledgerGate;
+        if (init.signal.aborted) {
+          fixture.didAbortLedger = true;
+          init.signal.throwIfAborted();
+        }
+      }
+      const version = Number(sessionStorage.getItem('mock-ledger-version') ?? 0);
+      const file = { id: 'ledger-file', version: String(version) };
+      if (body) {
+        const content = body.split('Content-Type: application/json; charset=UTF-8\r\n\r\n')[2].split('\r\n--')[0];
+        sessionStorage.setItem('mock-ledger-document', content);
+        sessionStorage.setItem('mock-ledger-version', String(version + 1));
+        return Response.json({ ...file, version: String(version + 1) });
+      }
+      if (resource === 'files') return Response.json({ files: version > 0 ? [file] : [] });
+      return Response.json(fixture.ledgerDocument());
+    }
+
     fixture.calls.push({ method, resource, media: request.searchParams.get('alt') === 'media' });
     if (fixture.mode === '401' || fixture.mode === '403') {
       return new Response(null, { status: Number(fixture.mode) });
@@ -143,7 +179,10 @@ const installGoogleFixture = () => {
 
     if (resource === 'about') {
       const ownerId = init.headers.get('Authorization') === 'Bearer wrong-owner-token' ? 'other' : 'owner';
-      return Response.json({ user: { permissionId: ownerId, emailAddress: `${ownerId}@example.com` } });
+      const emailAddress = ownerId === 'owner' && sessionStorage.getItem('test-approved-google-user')
+        ? 'vsp4994@gmail.com'
+        : `${ownerId}@example.com`;
+      return Response.json({ user: { permissionId: ownerId, emailAddress } });
     }
 
     if (resource === 'files' && method === 'GET' && fixture.fileListGate) {
@@ -157,8 +196,7 @@ const installGoogleFixture = () => {
     const version = Number(sessionStorage.getItem(versionKey) ?? 0);
     const file = { id: 'drive-file', version: String(version), modifiedTime: '2026-01-01T00:00:00Z' };
     if (method === 'POST' || method === 'PATCH') {
-      const multipart = await init.body.text();
-      const content = multipart.split('Content-Type: application/json; charset=UTF-8\r\n\r\n')[2].split('\r\n--')[0];
+      const content = body.split('Content-Type: application/json; charset=UTF-8\r\n\r\n')[2].split('\r\n--')[0];
       sessionStorage.setItem(documentKey, content);
       sessionStorage.setItem(versionKey, String(version + 1));
       return Response.json({ ...file, version: String(version + 1) });
@@ -171,7 +209,7 @@ const installGoogleFixture = () => {
 
 test('Google Drive reconnect and authorization in Chromium', {
   skip: !chromePath && 'Chrome or Chromium is required; set TEXTBOOK_CHROME_BIN to its executable',
-  timeout: 60_000,
+  timeout: 90_000,
 }, async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'textbook-drive-auth-'));
   let server;
@@ -190,7 +228,10 @@ test('Google Drive reconnect and authorization in Chromium', {
 
   server = await createServer({
     cacheDir: join(directory, 'vite'),
-    define: { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify('browser-test-client') },
+    define: {
+      'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify('browser-test-client'),
+      'import.meta.env.DEV': 'false',
+    },
     server: { host: '127.0.0.1', port: 0, ws: false },
   });
   await server.listen();
@@ -223,6 +264,8 @@ test('Google Drive reconnect and authorization in Chromium', {
   browser = await connectToTab(tab.webSocketDebuggerUrl);
   const { send, run } = browser;
   const wait = (expression) => waitFor(() => run(expression), expression);
+  const ledgerTitle = (title) =>
+    wait(`document.querySelector('.ledger-heading :is(h1, h2, h3)')?.textContent === ${JSON.stringify(title)}`);
   const status = (value) => wait(`window.driveTest?.status() === ${JSON.stringify(value)}`);
   const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const clickText = (selector, text) => run(
@@ -280,6 +323,571 @@ test('Google Drive reconnect and authorization in Chromium', {
       if (location.search === '?reset-test-session') sessionStorage.clear();
       (${installGoogleFixture})();
     `,
+  });
+
+  await t.test('production Ledger is lazy, persists offline, and never syncs Lists', async () => {
+    await reset();
+    const ledgerNav = `Array.from(document.querySelectorAll('.scope-switch button')).some(button => button.textContent.trim() === 'Ledger')`;
+    const openLedger = () => clickText('.scope-switch button', 'Ledger');
+    const leaveLedger = () => clickText('.scope-switch button', 'Notes');
+    const ledgerStatus = (text) => wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent.includes(${JSON.stringify(text)})`);
+    const setMobileViewport = () => send('Emulation.setDeviceMetricsOverride', {
+      width: 360, height: 640, deviceScaleFactor: 1, mobile: true,
+    });
+    const noLedgerWork = async () => {
+      assert.equal(await run('driveTest.ledgerDbOpens'), 0);
+      assert.deepEqual(await run('driveTest.ledgerCalls'), []);
+    };
+    const enterText = async (selector, text) => {
+      await run(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      await send('Input.insertText', { text });
+    };
+    const setField = (selector, value) => run(`
+      (() => {
+        const field = document.querySelector(${JSON.stringify(selector)});
+        field.value = ${JSON.stringify(value)};
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+      })()
+    `);
+    const namePicker = (field) => `.ledger-dialog .ledger-dropdown:nth-of-type(${field === 'counterparty' ? 1 : 2})`;
+    const addName = async (field, name) => {
+      const picker = namePicker(field);
+      await click(`${picker} summary`);
+      await enterText(`${picker} input[type="search"]`, name);
+      await clickText(`${picker} button`, '+ Add new');
+    };
+
+    assert.equal(await run(ledgerNav), false);
+    await run(`location.hash = '#ledger/account/unknown'`);
+    assert.equal(await run("Boolean(document.querySelector('.ledger'))"), false);
+    await noLedgerWork();
+    await connectFirstTime();
+    assert.equal(await run(ledgerNav), false);
+    await setMobileViewport();
+    await wait(`Boolean(document.querySelector('.sync-avatar'))`);
+    assert.equal(await run(`(() => {
+      const avatar = document.querySelector('.sync-avatar');
+      return getComputedStyle(avatar).borderTopWidth === '3px' &&
+        getComputedStyle(avatar).borderRadius === '50%';
+    })()`), true);
+    await click('.sync-avatar');
+    await wait(`document.querySelector('.sync-account-dialog').open`);
+    assert.equal(await run(`Boolean(document.querySelector('.sync-account-dialog .sync-status'))`), true);
+    assert.equal(await run(`document.querySelector('.sync-account-dialog [title="Sign out"]').textContent.trim()`), 'Sign out');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await wait(`!document.querySelector('.sync-account-dialog').open`);
+    await wait(`document.activeElement === document.querySelector('.sync-avatar')`);
+    await click('.sync-avatar');
+    await click('.sync-account-dialog [title="Sign out"]');
+    await status('Local only');
+    assert.equal(await run(`Boolean(document.querySelector('.sync-avatar .ri-user-line'))`), true);
+    await click('.sync-account-dialog [title="Connect to sync data"]');
+    await status('Synced');
+    await click('.sync-account-dialog button[aria-label="Close"]');
+    await wait(`!document.querySelector('.sync-account-dialog').open`);
+    const originalTheme = await run(`document.documentElement.dataset.theme`);
+    await click('.sync-avatar');
+    assert.equal(await run(`document.querySelectorAll('.sync-account-dialog hr').length`), 2);
+    await click('.sync-account-dialog .theme-toggle');
+    await wait(`!document.querySelector('.sync-account-dialog').open`);
+    assert.notEqual(await run(`document.documentElement.dataset.theme`), originalTheme);
+    await click('.sync-avatar');
+    await click('.sync-account-dialog .theme-toggle');
+    await wait(`!document.querySelector('.sync-account-dialog').open`);
+    assert.equal(await run(`document.documentElement.dataset.theme`), originalTheme);
+    for (const label of ['About', 'Privacy Policy', 'Terms of Service']) {
+      await click('.sync-avatar');
+      await click(`.sync-account-dialog .public-links--menu button[aria-label="${label}"]`);
+      await wait(`Boolean(document.querySelector('.public-information'))`);
+      assert.equal(await run(`document.querySelector('.sync-account-dialog').open`), false);
+      assert.equal(await run(`document.querySelector('.public-information').getAttribute('aria-label')`), label);
+      await clickText('.public-information button', 'Close');
+      await wait(`document.activeElement === document.querySelector('.sync-avatar')`);
+    }
+    await click('.tab-options-button');
+    await wait(`Boolean(document.querySelector('.tab-options-menu'))`);
+    assert.equal(await run(`document.querySelector('.tab-options-menu .tab-options-theme, .tab-options-menu .public-links--menu') === null`), true);
+    assert.equal(await run(`document.querySelector('.tab-options-ledger') === null`), true);
+    await noLedgerWork();
+    await send('Emulation.clearDeviceMetricsOverride');
+    await wait(`Boolean(document.querySelector('.sync-panel__account'))`);
+
+    await reset();
+    await run(`sessionStorage.setItem('test-approved-google-user', 'yes')`);
+    await addList('List A');
+    await addList('List B');
+    await connectFirstTime();
+    await wait(ledgerNav);
+    await selectList('List A');
+    await listSelected('List A');
+    await clickText('button', 'Add New Category');
+    await wait(`Boolean(document.querySelector('.modal-overlay input'))`);
+    await enterText('.modal-overlay input', 'Tasks');
+    await clickText('.modal-overlay button', 'Save');
+    await wait(`driveTest.remoteDocument().lists.some(({ categories }) => categories.some(({ title }) => title === 'Tasks')) && driveTest.status() === 'Synced'`);
+    await selectList('List B');
+    await listSelected('List B');
+    await noLedgerWork();
+    const listsBefore = await run(storedDocument(ownerKey));
+    const listWrites = await run('driveTest.puts');
+    await run('driveTest.calls.length = 0');
+
+    await setMobileViewport();
+    await wait(`Boolean(document.querySelector('.sync-avatar'))`);
+    assert.equal(await run(`(() => {
+      const scope = document.querySelector('.scope-switch').getBoundingClientRect();
+      const header = document.querySelector('.app-header').getBoundingClientRect();
+      return Math.abs(scope.left + scope.width / 2 - (header.left + header.width / 2)) <= 1;
+    })()`), true);
+    await click('.tab-options-button');
+    await wait(`Boolean(document.querySelector('.tab-options-menu'))`);
+    assert.equal(await run(`document.querySelector('.tab-options-ledger') === null`), true);
+    assert.equal(await run(`Array.from(document.querySelectorAll('.tab-list button')).some(button => button.textContent.trim() === 'Ledger')`), false);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.scope-switch button'),
+      button => [button.textContent, button.getAttribute('aria-pressed')])`), [['Notes', 'true'], ['Ledger', 'false']]);
+    await noLedgerWork();
+    await openLedger();
+    await ledgerStatus('Ledger synced');
+    assert.equal(await run(`document.querySelector('.ledger-view > .ledger-actions .ledger-hint') === null`), true);
+    assert.equal(await run(`document.querySelector('.sync-avatar').dataset.syncStatus`), 'synced');
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.scope-switch button'),
+      button => [button.textContent, button.getAttribute('aria-pressed')])`), [['Notes', 'false'], ['Ledger', 'true']]);
+    assert.equal(await run(`document.querySelectorAll('.app-header').length`), 1);
+    assert.equal(await run(`document.querySelector('.ledger-actions button[aria-label="Back to Lists"]') === null`), true);
+    await send('Emulation.clearDeviceMetricsOverride');
+    await wait(`Boolean(document.querySelector('.sync-panel__account .scope-switch'))`);
+    assert.equal(await run(`document.querySelector('.ledger-totals dd.ledger-balance--nonnegative').textContent`), '0');
+    assert.deepEqual(await run('driveTest.ledgerDocument().accounts'), []);
+    await clickText('.ledger button', 'Create account');
+    assert.equal(await run(`document.querySelector('.ledger-dialog input[name="name"]').maxLength`), 16);
+    await enterText('.ledger-dialog input[name="name"]', '12345678901234567');
+    assert.equal(await run(`document.querySelector('.ledger-dialog input[name="name"]').value`), '1234567890123456');
+    await run(`document.querySelector('.ledger-dialog input[name="name"]').select()`);
+    assert.equal(await run(`document.querySelector('.ledger-dialog textarea') === null`), true);
+    assert.equal(await run(`document.querySelectorAll('.ledger-dialog select').length`), 1);
+    assert.deepEqual(await run(`Array.from(document.querySelector('.ledger-dialog select[name="currency"]').options)
+      .map(option => option.value).filter(Boolean)`), ['EUR', 'INR']);
+    assert.equal(await run(`document.querySelector('${namePicker('counterparty')} .ledger-dropdown__value').textContent`), 'None');
+    assert.equal(await run(`document.querySelector('${namePicker('trackedFor')} .ledger-dropdown__value').textContent`), 'Me');
+    await enterText('.ledger-dialog input[name="name"]', 'Home loan');
+    for (const field of ['counterparty', 'trackedFor']) {
+      const picker = namePicker(field);
+      await click(`${picker} summary`);
+      await enterText(`${picker} input[type="search"]`, '12345678901234567');
+      assert.equal(await run(`document.querySelector('${picker} .ledger-dropdown__add').disabled`), true);
+      await click(`${picker} summary`);
+    }
+    assert.equal(await run(`Array.from(document.querySelectorAll('.ledger-dialog .ledger-fields > label, .ledger-dialog .ledger-field-label'))
+      .every(label => getComputedStyle(label).textAlign === 'left')`), true);
+    await setField('.ledger-dialog select[name="currency"]', 'INR');
+    await addName('counterparty', '  First Bank  ');
+    await addName('trackedFor', '  Parent  ');
+    assert.equal(await run(`document.querySelector('${namePicker('counterparty')} .ledger-dropdown__value').textContent`), 'First Bank');
+    assert.equal(await run(`document.querySelector('${namePicker('trackedFor')} .ledger-dropdown__value').textContent`), 'Parent');
+    await enterText('.ledger-dialog input[name="openingBalance"]', '-1000');
+    await run('driveTest.failLedgerPut = true');
+    await clickText('.ledger-dialog button', 'Save');
+    await wait(`document.querySelector('.ledger-dialog [role="alert"]')?.textContent.includes('could not save')`);
+    assert.equal(await run(`document.querySelector('.ledger .toast--success') === null`), true);
+    assert.equal(await run(`document.querySelector('.ledger-dialog input[name="name"]').value`), 'Home loan');
+    assert.equal(await run(`document.querySelector('${namePicker('trackedFor')} .ledger-dropdown__value').textContent`), 'Parent');
+    assert.deepEqual(await run('driveTest.ledgerDocument().accounts'), []);
+    await run('driveTest.failLedgerPut = false');
+    await clickText('.ledger-dialog button', 'Save');
+    await ledgerTitle('Home loan');
+    assert.equal(await run(`document.querySelector('.ledger .toast-message')?.textContent`), 'Home loan account created.');
+    await ledgerStatus('Ledger synced');
+    assert.equal(await run('driveTest.ledgerDocument().entries[0].amountMinor'), -100000);
+    assert.equal(await run(`Boolean(document.querySelector('.ledger-totals dd.ledger-balance--negative'))`), true);
+    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Debt/);
+    const ledgerCalls = await run('driveTest.ledgerCalls.length');
+    await clickText('.ledger button', 'Add Entry');
+    assert.match(await run(`document.querySelector('.ledger summary').textContent`), /Home loan/);
+    await setField('.ledger select[name="type"]', 'money_received');
+    await enterText('.ledger input[name="amount"]', '5.10');
+    await enterText('.ledger textarea[name="description"]', 'Keep this draft');
+    await click('.ledger summary');
+    await clickText('.ledger-account-picker button', '+ Create account');
+    await addName('counterparty', 'Canceled name');
+    await clickText('.ledger-dialog button', 'Cancel');
+    assert.match(await run(`document.querySelector('.ledger summary').textContent`), /Home loan/);
+    assert.equal(await run(`document.querySelector('.ledger input[name="amount"]').value`), '5.10');
+    await delay(1650);
+    assert.equal(await run('driveTest.ledgerCalls.length'), ledgerCalls);
+
+    await click('.ledger summary');
+    await clickText('.ledger-account-picker button', '+ Create account');
+    await enterText('.ledger-dialog input[name="name"]', 'Friend');
+    await setField('.ledger-dialog select[name="currency"]', 'EUR');
+    const counterpartyPicker = namePicker('counterparty');
+    await click(`${counterpartyPicker} summary`);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('${counterpartyPicker} button'), button => button.textContent.trim())`),
+      ['None', 'First Bank', '+ Add new']);
+    await enterText(`${counterpartyPicker} input[type="search"]`, ' first BANK ');
+    await clickText(`${counterpartyPicker} button`, '+ Add new');
+    assert.equal(await run(`document.querySelector('${counterpartyPicker} .ledger-dropdown__value').textContent`), 'First Bank');
+    const trackedForPicker = namePicker('trackedFor');
+    await click(`${trackedForPicker} summary`);
+    await enterText(`${trackedForPicker} input[type="search"]`, 'par');
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('${trackedForPicker} button'), button => button.textContent.trim())`),
+      ['Parent', '+ Add new']);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 });
+    assert.equal(await run('document.activeElement.textContent'), 'Parent');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+    assert.equal(await run(`document.querySelector('${trackedForPicker} .ledger-dropdown__value').textContent`), 'Parent');
+    await clickText('.ledger-dialog button', 'Save');
+    await wait(`document.querySelector('.ledger summary')?.textContent.includes('Friend')`);
+    assert.equal(await run(`document.querySelector('.ledger .toast-message')?.textContent`), 'Friend account created.');
+    assert.equal(await run(`document.querySelector('.ledger textarea[name="description"]').value`), 'Keep this draft');
+    assert.equal(await run(`document.querySelector('.ledger select[name="type"] option:checked').textContent`), 'Money received');
+    await setField('.ledger select[name="type"]', 'money_given');
+    await run('driveTest.ledgerFailure = true');
+    await run('driveTest.failLedgerPut = true');
+    await clickText('.ledger-entry-form button[type="submit"]', 'Save');
+    await wait(`document.querySelector('.ledger-entry-form [role="alert"]')?.textContent.includes('could not save')`);
+    assert.equal(await run(`document.querySelector('.ledger .toast-message')?.textContent`), 'Friend account created.');
+    assert.equal(await run(`document.querySelector('.ledger input[name="amount"]').value`), '5.10');
+    await run('driveTest.failLedgerPut = false');
+    await run(`{
+      const form = document.querySelector('.ledger-entry-form');
+      form.requestSubmit();
+      form.requestSubmit();
+    }`);
+    await ledgerTitle('Friend');
+    assert.equal(await run(`document.querySelector('.ledger .toast-message')?.textContent`), 'Entry added to Friend account.');
+    await ledgerStatus('Ledger sync needs attention');
+    assert.equal(await run(`document.querySelector('.app-header .sync-status .status-badge').classList.contains('state-sync-failed')`), true);
+    assert.equal(await run(`document.querySelectorAll('.ledger tbody tr').length`), 1);
+    assert.match(await run(`document.querySelector('.ledger tbody').textContent`), /5\.10/);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.equal(await run('driveTest.puts'), listWrites);
+    assert.deepEqual(await run(storedDocument(ownerKey)), listsBefore);
+
+    await clickText('.ledger button', 'Add Entry');
+    await setField('.ledger select[name="type"]', 'money_given');
+    await enterText('.ledger input[name="amount"]', '1');
+    await clickText('.ledger-entry-form button[type="submit"]', 'Save');
+    await ledgerTitle('Friend');
+    await leaveLedger();
+    const callsBeforeLeaving = await run('driveTest.ledgerCalls.length');
+    await selectList('List A');
+    await click('[title="Sign out"]');
+    await status('Local only');
+    assert.equal(await run(ledgerNav), false);
+    await delay(1650);
+    assert.equal(await run('driveTest.ledgerCalls.length'), callsBeforeLeaving);
+    await connectFirstTime();
+    await reload('Synced');
+    await wait(ledgerNav);
+    await noLedgerWork();
+    await openLedger();
+    await ledgerStatus('Ledger synced');
+    const remote = await run('driveTest.ledgerDocument()');
+    assert.equal(remote.schemaVersion, 2);
+    assert.deepEqual(remote.entries.map(({ amountMinor }) => amountMinor), [-100000, 510, 100]);
+    assert.deepEqual(remote.accounts.map(({ currency }) => currency), ['INR', 'EUR']);
+    assert.deepEqual(remote.accounts.map(({ counterparty, trackedFor }) => [counterparty, trackedFor]),
+      [['First Bank', 'Parent'], ['First Bank', 'Parent']]);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-totals dt'), term => term.textContent)`), ['Balance']);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-totals dd'), value => [
+      value.textContent.replace(/\\s/g, ''),
+      value.className,
+    ])`), [['-INR1,000.00', 'ledger-balance--negative'], ['EUR6.10', 'ledger-balance--nonnegative']]);
+
+    await clickText('.ledger-account strong', 'Friend');
+    const tableValues = await run(`Array.from(document.querySelectorAll('.ledger-table tbody tr'),
+      row => Array.from(row.cells).slice(0, -1).map(cell => cell.textContent))`);
+    assert.equal(tableValues.length, 2);
+    assert.equal(await run(`document.querySelector('.ledger-totals dd').textContent.includes('EUR')`), true);
+    assert.equal(await run(`document.querySelector('.ledger-totals dt .ri') === null`), true);
+    await setMobileViewport();
+    await wait(`document.querySelectorAll('.ledger-entry-block').length === 2`);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-heading-action'), button => [
+      button.getAttribute('aria-label'),
+      button.querySelector('.ledger-heading-action__icon').classList[1],
+      getComputedStyle(button.querySelector('.ledger-heading-action__label')).display,
+    ])`), [['Add Entry', 'ri-file-add-line', 'none'], ['Edit Account', 'ri-edit-2-line', 'none'],
+      ['Delete Account', 'ri-delete-bin-line', 'none']]);
+    assert.equal(await run(`document.querySelectorAll('.ledger-totals dt .ri').length`), 3);
+    assert.equal(await run(`Array.from(document.querySelectorAll('.ledger-totals dd'))
+      .every(total => total.textContent.includes('€') && !total.textContent.includes('EUR'))`), true);
+    assert.equal(await run(`document.querySelector('.ledger-totals__label').textContent`), 'Balance');
+    assert.equal(await run(`getComputedStyle(document.querySelector('.ledger-totals__label')).clipPath`), 'inset(50%)');
+    assert.equal(await run(`document.querySelector('.ledger table') === null`), true);
+    const mobileTitles = await run(`Array.from(document.querySelectorAll('.ledger-entry-block .todo-task-content__title'),
+      title => title.textContent)`);
+    assert.ok(mobileTitles.every(title => /^\d{2}\/\d{2}\/\d{2} • .+ €$/.test(title)));
+    assert.equal(mobileTitles.some(title => title.endsWith('5.10 €')), true);
+    assert.equal(await run(`document.querySelector('.ledger-entry-block .todo-task-content__description').textContent`), 'Keep this draft');
+    assert.equal(await run(`document.querySelector('.ledger-entry-field, .ledger-entry-block input[type="checkbox"], .ledger-entry-block .ri-star-line, .ledger-entry-block .ri-eye-line') === null`), true);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-entry-flow .ri'), icon => icon.classList[1])`),
+      ['ri-arrow-right-up-line', 'ri-arrow-right-up-line']);
+    assert.equal(await run(`(() => {
+      const block = document.querySelector('.ledger-entry-block');
+      const icon = block.querySelector('.ledger-entry-flow').getBoundingClientRect();
+      const title = block.querySelector('.todo-task-content__title').getBoundingClientRect();
+      return icon.right <= title.left && getComputedStyle(block.querySelector('.todo-row')).display === 'flex';
+    })()`), true);
+    await click('.ledger-entry-block .todo-menu > button');
+    await wait(`Boolean(document.querySelector('.ledger-entry-block__edit'))`);
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await wait(`document.querySelector('.ledger-entry-block__edit') === null`);
+    await click('.ledger-entry-block .todo-menu > button');
+    await run(`document.querySelector('.ledger-heading h2').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+    await wait(`document.querySelector('.ledger-entry-block__edit') === null`);
+    assert.equal(await run('document.documentElement.scrollWidth'), 360);
+    assert.equal(await run(`Array.from(document.querySelectorAll('.ledger-heading-action')).every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width === 30 && rect.height === 30;
+    })`), true);
+    assert.equal(await run(`Array.from(document.querySelectorAll('.ledger-entry-outflow')).every(element =>
+      getComputedStyle(element).color === getComputedStyle(document.querySelector('.scope-switch button[aria-pressed="false"]')).color)`), true);
+    assert.equal(await run(`document.querySelector('.ledger-entry-content').tagName`), 'DIV');
+    await click('.ledger-entry-content');
+    await ledgerTitle('Friend');
+    await click('.ledger-entry-block .todo-menu > button');
+    await click('.ledger-entry-block__delete');
+    await wait(`document.querySelector('[role="alertdialog"]')?.getAttribute('aria-label') === 'Delete Entry'`);
+    await clickText('[role="alertdialog"] button', 'Cancel');
+    assert.equal(await run(`document.querySelectorAll('.ledger-entry-block').length`), 2);
+    await click('.ledger-entry-block .todo-menu > button');
+    await click('.ledger-entry-block__edit');
+    await ledgerTitle('Edit Entry');
+    await clickText('.ledger-entry-form button', 'Cancel');
+    await wait(`document.querySelectorAll('.ledger-entry-block').length === 2`);
+    await send('Emulation.clearDeviceMetricsOverride');
+    await wait(`document.querySelectorAll('.ledger-table tbody tr').length === 2`);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-table tbody tr'),
+      row => Array.from(row.cells).slice(0, -1).map(cell => cell.textContent))`), tableValues);
+
+    await run('driveTest.calls.length = 0');
+    assert.equal(await run(`document.querySelector('.ledger-heading button[aria-label="Edit Account"]').classList.contains('btn-outline')`), true);
+    await clickText('.ledger-heading button', 'Edit Account');
+    assert.equal(await run(`document.querySelector('.ledger-dialog input[name="name"]').value`), 'Friend');
+    assert.equal(await run(`document.querySelector('.ledger-dialog select[name="currency"]').disabled`), true);
+    assert.equal(await run(`document.querySelector('.ledger-dialog textarea') === null`), true);
+    await enterText('.ledger-dialog input[name="name"]', ' loan');
+    await clickText('.ledger-dialog button', 'Save');
+    await ledgerTitle('Friend loan');
+    await ledgerStatus('Ledger synced');
+    await run(`Array.from(document.querySelectorAll('.ledger tbody tr'))
+      .find(row => row.textContent.includes('Keep this draft')).querySelector('button').click()`);
+    await ledgerTitle('Edit Entry');
+    assert.equal(await run(`document.querySelector('.ledger input[name="amount"]').value`), '5.10');
+    await setField('.ledger select[name="type"]', 'money_received');
+    await clickText('.ledger-entry-form button[type="submit"]', 'Save');
+    await ledgerTitle('Friend loan');
+    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Debt/);
+    await ledgerStatus('Ledger synced');
+    await run(`Array.from(document.querySelectorAll('.ledger tbody tr'))
+      .find(row => row.textContent.includes('Keep this draft')).querySelector('button').click()`);
+    await ledgerTitle('Edit Entry');
+    await setField('.ledger select[name="type"]', 'money_given');
+    await run(`document.querySelector('.ledger input[name="amount"]').select()`);
+    await send('Input.insertText', { text: '6.25' });
+    await clickText('.ledger-entry-form button[type="submit"]', 'Save');
+    await ledgerTitle('Friend loan');
+    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Credit/);
+    await ledgerStatus('Ledger synced');
+    assert.deepEqual(await run('driveTest.calls'), []);
+    const editedRemote = await run('driveTest.ledgerDocument()');
+    assert.equal(editedRemote.accounts[1].id, remote.accounts[1].id);
+    assert.equal(editedRemote.accounts[1].name, 'Friend loan');
+    assert.equal(editedRemote.entries[1].id, remote.entries[1].id);
+    assert.equal(editedRemote.entries[1].amountMinor, 625);
+    assert.equal(editedRemote.entries[1].description, 'Keep this draft');
+
+    await leaveLedger();
+    await run(`void (window.savedHeader = document.querySelector('.app-header'))`);
+    const callsBeforeSearch = await run('driveTest.ledgerCalls.length');
+    await click('.global-search button');
+    await enterText('.global-search__panel input', 'Keep this draft');
+    await wait(`Array.from(document.querySelectorAll('.search-result-item')).some(item => item.textContent.includes('Friend loan'))`);
+    assert.ok((await run(`driveTest.ledgerCalls.slice(${callsBeforeSearch})`)).every(({ method }) => method === 'GET'));
+    assert.deepEqual(await run('driveTest.ledgerDocument()'), editedRemote);
+    await click('.search-result-item');
+    await ledgerTitle('Friend loan');
+    await ledgerStatus('Ledger synced');
+    await wait(`document.activeElement?.id === 'ledger-entry-${editedRemote.entries[1].id}'`);
+    assert.equal(await run(`document.querySelector('.app-header') === window.savedHeader`), true);
+    await click('.global-search button');
+    await enterText('.global-search__panel input', 'Tasks');
+    await wait(`Boolean(document.querySelector('.search-result-item'))`);
+    await click('.search-result-item');
+    await listSelected('List A');
+    assert.equal(await run(`document.querySelector('.ledger') === null`), true);
+    assert.equal(await run(`document.querySelector('.app-header') === window.savedHeader`), true);
+    await setMobileViewport();
+    await wait(`Boolean(document.querySelector('.search-floating-button'))`);
+    await click('.search-floating-button');
+    await enterText('.global-search__panel input', 'Keep this draft');
+    await wait(`Boolean(document.querySelector('.search-result-item'))`);
+    await click('.search-result-item');
+    await ledgerTitle('Friend loan');
+    await ledgerStatus('Ledger synced');
+    await wait(`document.activeElement?.id === 'ledger-entry-${editedRemote.entries[1].id}'`);
+    assert.equal(await run(`(() => {
+      const rect = document.querySelector('.search-floating-button').getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    })()`), true);
+    await leaveLedger();
+    await send('Emulation.clearDeviceMetricsOverride');
+    await wait(`Boolean(document.querySelector('.global-search button'))`);
+    const callsBeforeGate = await run('driveTest.ledgerCalls.length');
+    await run(`void (driveTest.ledgerGate = new Promise(resolve => { driveTest.releaseLedger = resolve; }))`);
+    await openLedger();
+    await ledgerStatus('Syncing Ledger');
+    await wait(`driveTest.ledgerCalls.length > ${callsBeforeGate}`);
+    await run(`
+      const key = 'textbook_google_authorization';
+      localStorage.setItem(key, JSON.stringify({
+        ...JSON.parse(localStorage.getItem(key)), accessToken: 'wrong-owner-token',
+      }));
+      dispatchEvent(new StorageEvent('storage', { key, newValue: localStorage.getItem(key) }));
+    `);
+    await wait(`document.querySelector('.ledger') === null`);
+    await run('driveTest.releaseLedger()');
+    await wait('driveTest.didAbortLedger === true');
+    await status('Reconnect');
+    assert.equal(await run(ledgerNav), false);
+    assert.deepEqual(await run('driveTest.ledgerDocument()'), editedRemote);
+  });
+
+  await t.test('legacy Ledger snapshots migrate locally before Drive can be reached', async () => {
+    await reset();
+    await run(`sessionStorage.setItem('test-approved-google-user', 'yes')`);
+    await connectFirstTime();
+    const listsBefore = await run(storedDocument(ownerKey));
+    const timestamp = '2026-01-01T10:00:00.000Z';
+    const legacy = {
+      schemaVersion: 1, ownerUserId: 'owner', updatedAt: timestamp,
+      accounts: [{
+        id: 'legacy-loan', name: 'Legacy loan', type: 'payable', currency: 'EUR',
+        trackedFor: 'Me', createdAt: timestamp, updatedAt: timestamp,
+      }],
+      entries: [
+        { id: 'old-opening', type: 'opening_balance', amountMinor: 10000, date: '2026-01-01' },
+        { id: 'old-increase', type: 'increase', amountMinor: 2000, date: '2026-01-02' },
+        { id: 'old-repayment', type: 'settlement', amountMinor: 3000, date: '2026-01-03', description: 'Original note' },
+      ].map((entry) => ({ ...entry, accountId: 'legacy-loan', createdAt: timestamp })),
+    };
+    const legacyRecord = { revision: 'legacy-local', document: legacy, isDirty: false, remoteFile: { id: 'ledger-file', version: '1' } };
+    const ledgerStore = (mode, operation) => `new Promise((resolve, reject) => {
+      const request = indexedDB.open('textbook-ledger', 1);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.result.createObjectStore('ledger-documents');
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('ledger-documents', ${JSON.stringify(mode)});
+        const store = transaction.objectStore('ledger-documents');
+        const operation = ${operation};
+        transaction.oncomplete = () => { db.close(); resolve(operation.result); };
+        transaction.onabort = () => { db.close(); reject(transaction.error); };
+      };
+    })`;
+    await run(ledgerStore('readwrite', `store.put(${JSON.stringify(legacyRecord)}, 'production/owner')`));
+    await run(`
+      sessionStorage.setItem('mock-ledger-document', ${JSON.stringify(JSON.stringify(legacy))});
+      sessionStorage.setItem('mock-ledger-version', '1');
+      driveTest.ledgerFailure = true;
+      driveTest.calls.length = 0;
+    `);
+    await clickText('.scope-switch button', 'Ledger');
+    await wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent.includes('sync needs attention')`);
+    const cached = await run(ledgerStore('readonly', `store.get('production/owner')`));
+    assert.equal(cached.document.schemaVersion, 2);
+    assert.equal(cached.isDirty, true);
+    assert.deepEqual(cached.syncBase, cached.document);
+    assert.deepEqual(cached.document.entries.map(({ type, amountMinor }) => [type, amountMinor]),
+      [['opening_balance', -10000], ['money_received', 2000], ['money_given', 3000]]);
+    assert.ok(cached.document.accounts.every((account) => !('type' in account)));
+    assert.deepEqual(await run('driveTest.ledgerDocument()'), legacy);
+    await clickText('.ledger-account strong', 'Legacy loan');
+    await ledgerTitle('Legacy loan');
+    assert.match(await run(`document.querySelector('.ledger-view p:not([role])').textContent`), /^Debt/);
+    assert.match(await run(`document.querySelector('.ledger-totals dd').textContent`), /-(?:EUR\s+|€)90\.00/);
+    await run('driveTest.ledgerFailure = false');
+    await clickText('.ledger button', 'Retry Ledger sync');
+    await wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent === 'Ledger synced'`);
+    const uploaded = await run('driveTest.ledgerDocument()');
+    assert.equal(uploaded.schemaVersion, 2);
+    assert.deepEqual(uploaded.entries, cached.document.entries);
+    assert.equal(uploaded.entries[2].description, 'Original note');
+    assert.equal((await run(ledgerStore('readonly', `store.get('production/owner')`))).isDirty, false);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.deepEqual(await run(storedDocument(ownerKey)), listsBefore);
+  });
+
+  await t.test('Ledger confirms deletions, keeps them through failed sync, and leaves Lists untouched', async () => {
+    await reset();
+    await run(`sessionStorage.setItem('test-approved-google-user', 'yes')`);
+    await connectFirstTime();
+    const listsBefore = await run(storedDocument(ownerKey));
+    const timestamp = '2026-01-01T10:00:00.000Z';
+    const remote = {
+      schemaVersion: 2, ownerUserId: 'owner', updatedAt: timestamp,
+      accounts: [{ id: 'to-delete', name: 'Loan' }, { id: 'retain', name: 'Other' }].map((account) => ({
+        ...account, currency: 'EUR', trackedFor: 'Me', createdAt: timestamp, updatedAt: timestamp,
+      })),
+      entries: [
+        { id: 'keep-until-account-deleted', accountId: 'to-delete', type: 'opening_balance', amountMinor: 10000, date: '2026-01-01' },
+        { id: 'delete-entry', accountId: 'to-delete', type: 'money_received', amountMinor: 2000, date: '2026-01-02' },
+        { id: 'keep-other', accountId: 'retain', type: 'opening_balance', amountMinor: -3000, date: '2026-01-01' },
+      ].map((entry) => ({ ...entry, createdAt: timestamp })),
+    };
+    await run(`
+      sessionStorage.setItem('mock-ledger-document', ${JSON.stringify(JSON.stringify(remote))});
+      sessionStorage.setItem('mock-ledger-version', '1');
+      driveTest.calls.length = 0;
+    `);
+    const deleteDialog = '[role="alertdialog"]';
+    const ledgerSynced = () => wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent === 'Ledger synced'`);
+    await clickText('.scope-switch button', 'Ledger');
+    await ledgerSynced();
+    assert.deepEqual(await run(`(() => {
+      const style = getComputedStyle(document.querySelector('.ledger-account'));
+      return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
+    })()`), ['0px', '6px', '0px', '6px']);
+    await clickText('.ledger-account strong', 'Loan');
+    await clickText('.ledger-table tbody tr:first-child button', 'Delete Entry');
+    assert.equal(await run('document.activeElement.textContent'), 'Cancel');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await wait(`!document.querySelector('${deleteDialog}')`);
+    assert.equal(await run(`document.querySelectorAll('.ledger-table tbody tr').length`), 2);
+
+    await clickText('.ledger-table tbody tr:first-child button', 'Delete Entry');
+    await run('driveTest.failLedgerPut = true');
+    await clickText(`${deleteDialog} button`, 'Delete');
+    await wait(`Boolean(document.querySelector('${deleteDialog} [role="alert"]'))`);
+    assert.equal(await run(`document.querySelectorAll('.ledger-table tbody tr').length`), 2);
+
+    await run('driveTest.failLedgerPut = false; driveTest.ledgerFailure = true');
+    await clickText(`${deleteDialog} button`, 'Delete');
+    await wait(`!document.querySelector('${deleteDialog}') && document.querySelectorAll('.ledger-table tbody tr').length === 1`);
+    assert.match(await run(`document.querySelector('.ledger-totals dd').textContent`), /(?:EUR\s+|€)100\.00/);
+    await wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent.includes('sync needs attention')`);
+    assert.deepEqual(await run('driveTest.ledgerDocument()'), remote);
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.deepEqual(await run(storedDocument(ownerKey)), listsBefore);
+
+    await clickText('.scope-switch button', 'Notes');
+    await reload('Synced');
+    await clickText('.scope-switch button', 'Ledger');
+    await ledgerSynced();
+    assert.deepEqual(await run('driveTest.ledgerDocument().entries.map(({ id }) => id)'), ['keep-until-account-deleted', 'keep-other']);
+
+    await clickText('.ledger-account strong', 'Loan');
+    await clickText('.ledger-heading button', 'Delete Account');
+    assert.match(await run(`document.querySelector('${deleteDialog} p').textContent`), /Loan.*all its entries/);
+    await clickText(`${deleteDialog} button`, 'Delete');
+    await ledgerTitle('Ledger');
+    await ledgerSynced();
+    assert.deepEqual(await run('driveTest.ledgerDocument().accounts.map(({ id }) => id)'), ['retain']);
+    assert.deepEqual(await run('driveTest.ledgerDocument().entries.map(({ id }) => id)'), ['keep-other']);
+    assert.equal(await run(`Boolean(document.querySelector('.ledger .toast-message')?.textContent.includes('deleted'))`), true);
   });
 
   await t.test('fresh guest instances show onboarding or Starred, including with a legacy selection', async () => {
@@ -467,6 +1075,8 @@ test('Google Drive reconnect and authorization in Chromium', {
     await wait(`driveTest.remoteDocument().lists.find(({ id }) => id === 'list-b').categories[0].items.some(({ id }) => id === 'task') && driveTest.status() === 'Synced'`);
     await listSelected('List B');
     assert.deepEqual(await run(`driveTest.remoteDocument().lists.find(({ id }) => id === 'list-a').categories[0].items`), []);
+    assert.equal(await run('driveTest.ledgerDbOpens'), 0);
+    assert.deepEqual(await run('driveTest.ledgerCalls'), []);
   });
 
   await t.test('guest cancellation is safe; successful login, valid startup, and routine syncs never open the modal', async () => {
@@ -691,5 +1301,43 @@ test('Google Drive reconnect and authorization in Chromium', {
     await connectFirstTime();
     assert.equal(await run(`localStorage.getItem('textbook_active_user_id')`), 'other');
     await starredSelected();
+  });
+
+  await t.test('the development Ledger is local-only and isolated from an authenticated Ledger', async (devTest) => {
+    const development = await createServer({
+      cacheDir: join(directory, 'vite-development'),
+      define: { 'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify('browser-test-client') },
+      server: { host: '127.0.0.1', port: 0, ws: false },
+    });
+    devTest.after(() => development.close());
+    await development.listen();
+    const url = `http://127.0.0.1:${development.httpServer.address().port}${development.config.base}`;
+    await send('Page.navigate', { url });
+    await status('Local only');
+    assert.equal(await run('driveTest.ledgerDbOpens'), 0);
+    await clickText('.scope-switch button', 'Ledger');
+    await wait(`document.querySelector('.app-header .sync-status .status-badge')?.textContent.includes('local only')`);
+    await clickText('.ledger button', 'Create account');
+    await run(`document.querySelector('.ledger-dialog input[name="name"]').focus()`);
+    await send('Input.insertText', { text: 'Development only' });
+    await run(`
+      document.querySelector('.ledger-dialog select[name="currency"]').value = 'EUR';
+    `);
+    await clickText('.ledger-dialog button', 'Save');
+    await ledgerTitle('Development only');
+    assert.deepEqual(await run('driveTest.calls'), []);
+    assert.deepEqual(await run('driveTest.ledgerCalls'), []);
+    await clickText('.scope-switch button', 'Notes');
+    await run(`sessionStorage.setItem('test-approved-google-user', 'yes')`);
+    await connectFirstTime();
+    await clickText('.scope-switch button', 'Ledger');
+    await wait(`document.querySelector('.ledger .empty-state')?.textContent.includes('No accounts yet')`);
+    assert.deepEqual(await run('driveTest.ledgerCalls'), []);
+    await clickText('.scope-switch button', 'Notes');
+    await click('[title="Sign out"]');
+    await status('Local only');
+    await clickText('.scope-switch button', 'Ledger');
+    await wait(`document.querySelector('.ledger-accounts')?.textContent.includes('Development only')`);
+    assert.deepEqual(await run('driveTest.ledgerCalls'), []);
   });
 });

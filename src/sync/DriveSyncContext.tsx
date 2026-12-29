@@ -36,9 +36,16 @@ interface DriveSyncContextValue {
   currentUser: DriveUser | null;
   rememberedUser: DriveUser | null;
   hasAccount: boolean;
+  getVerifiedAuthorization: (ownerId: string) => VerifiedDriveAuthorization | null;
   connect: () => Promise<boolean>;
   syncNow: () => Promise<boolean>;
   logout: () => Promise<boolean>;
+}
+
+export interface VerifiedDriveAuthorization {
+  getAccessToken: () => string | null;
+  invalidate: (token: string) => void;
+  deadline: number;
 }
 
 const DriveSyncContext = createContext<DriveSyncContextValue | null>(null);
@@ -51,7 +58,8 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
   const { applySyncResult, doc, getCurrentDocument, getDocumentOwner, isLoading, ownerUserId, resetAfterLogout } = document;
   const [status, setStatus] = useState<SyncStatus>('local-only');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [currentUser, setCurrentUser] = useState<DriveUser | null>(null);
+  const [verifiedUser, setVerifiedUser] = useState<{ user: DriveUser; token: string } | null>(null);
+  const currentUser = verifiedUser?.user ?? null;
   const [rememberedUser, setRememberedUser] = useState<DriveUser | null>(null);
   const [authSession] = useState(() => createGoogleAuthSession(GOOGLE_CLIENT_ID));
   const [driveService] = useState(() => createGoogleDriveSyncService(createGoogleApiService({
@@ -66,14 +74,15 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
   const shouldSelectAccountRef = useRef(false);
 
   const requireAuthorization = useCallback((hasOwner: boolean, message: string | null = null) => {
-    setCurrentUser(null);
+    setVerifiedUser(null);
     setStatus(hasOwner ? 'reauth-required' : 'local-only');
     setErrorMessage(message);
   }, []);
 
   const performSync = useCallback(async (): Promise<boolean> => {
     const originalOwnerUserId = getDocumentOwner();
-    if (!authSession.hasValidAccessToken()) {
+    const token = authSession.getAccessToken();
+    if (!token) {
       requireAuthorization(originalOwnerUserId !== null);
       return false;
     }
@@ -93,7 +102,12 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     setErrorMessage(null);
 
     try {
-      const authenticatedUser = await driveService.getCurrentUser();
+      // Bind identity to the exact credential used for this request. A second
+      // PWA window may change the shared token while verification is in flight.
+      const authenticatedUser = await createGoogleDriveSyncService(createGoogleApiService({
+        getAccessToken: () => token,
+        onUnauthorized: authSession.invalidateAccessToken,
+      })).getCurrentUser();
       if (originalOwnerUserId !== null && originalOwnerUserId !== authenticatedUser.id) {
         authSession.clearAccessToken();
         shouldSelectAccountRef.current = true;
@@ -111,7 +125,7 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
         : originalDocument;
 
       const rememberVerifiedUser = () => {
-        setCurrentUser(authenticatedUser);
+        setVerifiedUser({ user: authenticatedUser, token });
         if (authenticatedUser.emailAddress) {
           saveRememberedDriveUser(authenticatedUser);
           setRememberedUser(authenticatedUser);
@@ -331,6 +345,22 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
     };
   }, [authSession, doc, getCurrentDocument, isLoading, ownerUserId, syncNow]);
 
+  const getVerifiedAuthorization = useCallback((ownerId: string): VerifiedDriveAuthorization | null => {
+    if (verifiedUser?.user.id !== ownerId || isLoggingOutRef.current) return null;
+    const { token } = verifiedUser;
+    const getAccessToken = () =>
+      !isLoggingOutRef.current && getDocumentOwner() === ownerId && authSession.getAccessToken() === token
+        ? token
+        : null;
+    const deadline = authSession.getAccessTokenDeadline();
+    if (!deadline || !getAccessToken()) return null;
+    const invalidate = (rejectedToken: string) => {
+      authSession.invalidateAccessToken(rejectedToken);
+      setVerifiedUser((current) => current?.token === rejectedToken ? null : current);
+    };
+    return { getAccessToken, deadline, invalidate };
+  }, [authSession, getDocumentOwner, verifiedUser]);
+
   const value = useMemo<DriveSyncContextValue>(
     () => ({
       status,
@@ -338,11 +368,12 @@ export const DriveSyncProvider = ({ children, document }: DriveSyncProviderProps
       currentUser,
       rememberedUser: rememberedUser?.id === ownerUserId ? rememberedUser : null,
       hasAccount: ownerUserId !== null,
+      getVerifiedAuthorization,
       connect,
       syncNow,
       logout,
     }),
-    [connect, currentUser, errorMessage, logout, ownerUserId, rememberedUser, status, syncNow]
+    [connect, currentUser, errorMessage, getVerifiedAuthorization, logout, ownerUserId, rememberedUser, status, syncNow]
   );
 
   return <DriveSyncContext.Provider value={value}>{children}</DriveSyncContext.Provider>;

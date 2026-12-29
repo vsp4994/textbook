@@ -5,6 +5,7 @@ const KIND_ICONS: Record<SearchResultKind, string> = {
   list: 'ri-list-unordered',
   category: 'ri-folder-line',
   task: 'ri-task-line',
+  entry: 'ri-file-text-line',
 };
 
 export interface SearchResultItemProps {

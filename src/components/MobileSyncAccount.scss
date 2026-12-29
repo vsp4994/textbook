@@ -1,0 +1,110 @@
+$primary: var(--primary);
+$surface: var(--surface);
+$foreground: var(--foreground);
+$focus: var(--focus);
+$muted: var(--muted);
+$success: var(--success);
+$danger: var(--danger);
+$avatar-size: 36px;
+$avatar-border: 3px;
+$spacing: 12px;
+
+.sync-avatar {
+    display: grid;
+    place-items: center;
+    width: $avatar-size;
+    height: $avatar-size;
+    padding: 0;
+    border: $avatar-border solid $danger;
+    border-radius: 50%;
+    background: $surface;
+    color: $foreground;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &[data-sync-status='local-only'] {
+        border-color: $muted;
+    }
+
+    &[data-sync-status='synced'] {
+        border-color: $success;
+    }
+
+    &[data-sync-status='syncing'],
+    &[data-sync-status='connecting'] {
+        border-color: $primary;
+    }
+
+    &:hover,
+    &:active {
+        background: color-mix(in srgb, $primary 20%, $surface);
+    }
+
+    &:focus-visible {
+        outline: 2px solid $focus;
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+}
+
+.sync-account-dialog {
+    width: min(420px, calc(100vw - 2 * $spacing));
+    max-height: calc(100dvh - 2 * $spacing);
+    margin: auto;
+    padding: $spacing;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: $surface;
+    color: $foreground;
+    overflow-wrap: anywhere;
+
+    &::backdrop {
+        background: rgba(0, 0, 0, 0.6);
+    }
+
+    &__heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: $spacing;
+
+        h2 {
+            font-size: 1rem;
+        }
+    }
+
+    &__identity,
+    .sync-status,
+    .sync-controls,
+    .db-alert {
+        margin-top: $spacing;
+    }
+
+    .sync-status,
+    .sync-controls {
+        flex-wrap: wrap;
+    }
+
+    .sync-controls {
+        margin-left: 0;
+    }
+
+    &__divider {
+        margin-block: $spacing;
+        border: 0;
+        border-top: 1px solid var(--border-color);
+    }
+
+    .tab-options-theme,
+    .public-links--menu {
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+}

@@ -1,0 +1,442 @@
+$surface: var(--surface);
+$background: var(--background);
+$border: var(--border-color);
+$foreground: var(--foreground);
+$muted: var(--muted);
+$focus: var(--focus);
+$primary: var(--primary);
+$success: var(--success);
+$danger: var(--danger);
+$space: 12px;
+$radius: 6px;
+$field-radius: 8px;
+$field-height: 44px;
+$heading-action-size: 30px;
+
+@mixin visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@mixin field-chevron {
+    &::after {
+        content: '';
+        position: absolute;
+        inset-inline-end: $space;
+        inset-block-start: 50%;
+        width: 7px;
+        height: 7px;
+        border-inline-end: 2px solid currentColor;
+        border-block-end: 2px solid currentColor;
+        color: $muted;
+        transform: translateY(-70%) rotate(45deg);
+        pointer-events: none;
+    }
+}
+
+.ledger {
+    overflow-wrap: anywhere;
+}
+
+.ledger-view {
+    display: grid;
+    align-content: start;
+    gap: $space;
+    width: min(100%, 960px);
+    margin-inline: auto;
+    padding: $space;
+    padding-bottom: max($space, env(safe-area-inset-bottom));
+}
+
+.ledger-heading,
+.ledger-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space;
+}
+
+.ledger-heading {
+    justify-content: space-between;
+
+    h2 {
+        margin: 0;
+        text-align: left;
+    }
+}
+
+.ledger-heading__title {
+    display: flex;
+    align-items: center;
+    gap: $space;
+    min-width: 0;
+}
+
+.ledger-heading__back {
+    flex-shrink: 0;
+    width: $heading-action-size;
+    height: $heading-action-size;
+    padding: 0;
+}
+
+.ledger-heading-action__icon {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .ledger-heading-action {
+        width: $heading-action-size;
+        height: $heading-action-size;
+        min-width: $heading-action-size;
+        min-height: $heading-action-size;
+        padding: 0;
+    }
+
+    .ledger-heading-action__icon {
+        display: inline-block;
+        font-size: 1.15rem;
+    }
+
+    .ledger-heading-action__label {
+        display: none;
+    }
+}
+
+.ledger-fields {
+    display: grid;
+    gap: $space;
+    min-width: 0;
+    border: 0;
+
+    > label {
+        display: grid;
+        min-width: 0;
+        align-content: start;
+        gap: 4px;
+    }
+
+    textarea {
+        resize: vertical;
+    }
+}
+
+@media (min-width: 601px) {
+    .ledger-fields--account {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+
+    .ledger-field--wide {
+        grid-column: 1 / -1;
+    }
+}
+
+.ledger-fields > label,
+.ledger-field-label {
+    text-align: left;
+    color: $foreground;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.ledger-field-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: $field-height;
+    padding: 8px $space;
+    border: 1px solid $border;
+    border-radius: $field-radius;
+    background: $background;
+    color: $foreground;
+    font: inherit;
+    font-size: 1rem;
+    font-weight: 400;
+
+    &::placeholder,
+    &:invalid:is(select) {
+        color: $muted;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+        border-color: $focus;
+    }
+
+    &[aria-invalid='true'] {
+        border-color: $danger;
+    }
+
+    &:disabled {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+}
+
+.ledger-select {
+    @include field-chevron;
+    position: relative;
+
+    select {
+        appearance: none;
+        padding-inline-end: 2.5 * $space;
+        cursor: pointer;
+    }
+}
+
+.ledger :focus-visible,
+.ledger-dialog :focus-visible {
+    outline: 2px solid $focus;
+    outline-offset: 2px;
+}
+
+.ledger-entry-form {
+    max-width: 500px;
+}
+
+.ledger-hint {
+    color: $muted;
+}
+
+.ledger-dialog {
+    max-height: calc(100dvh - 2 * $space);
+    color: $foreground;
+
+    .modal-content {
+        overflow-wrap: anywhere;
+    }
+
+    .modal-actions button {
+        padding-inline: $space;
+    }
+}
+
+.ledger-dropdown summary {
+    display: grid;
+    gap: 4px;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    &[aria-disabled='true'] {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+}
+
+.ledger-dropdown__value {
+    @include field-chevron;
+    position: relative;
+    padding-block: 10px;
+    padding-inline-end: 2.5 * $space;
+}
+
+.ledger-dropdown[open] .ledger-dropdown__value {
+    border-color: $focus;
+
+    &::after {
+        transform: translateY(-30%) rotate(225deg);
+    }
+}
+
+.ledger-dropdown__panel {
+    display: grid;
+    gap: 4px;
+    margin-block-start: 4px;
+    padding: 6px;
+    border: 1px solid $border;
+    border-radius: $field-radius;
+    background: $surface;
+}
+
+.ledger-dropdown__options.move-destination-list {
+    max-height: min(220px, 40dvh);
+    margin: 0;
+    padding: 3px;
+    list-style: none;
+
+    .move-destination {
+        min-height: $field-height;
+        overflow-wrap: anywhere;
+    }
+
+    .ledger-dropdown__add {
+        color: $primary;
+        font-weight: 600;
+    }
+}
+
+.ledger-accounts {
+    list-style: none;
+}
+
+.ledger-accounts {
+    display: grid;
+    gap: $space;
+}
+
+.ledger-account {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    padding-inline: 6px;
+    border: 1px solid $border;
+    border-radius: $radius;
+    background: $surface;
+    color: $foreground;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:active {
+        border-color: $primary;
+    }
+
+    small {
+        display: block;
+        color: $muted;
+    }
+}
+
+.ledger-totals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space;
+    padding: $space;
+    background: $surface;
+    border-radius: $radius;
+
+    div {
+        flex: 1 1 160px;
+    }
+
+    dd {
+        font-weight: 500;
+    }
+
+    @media (max-width: 600px) {
+        > div {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            flex: 1 1 auto;
+            gap: 6px;
+        }
+
+        dt {
+            font-size: 1.15rem;
+        }
+
+        .ledger-totals__label {
+            @include visually-hidden;
+        }
+    }
+}
+
+.ledger-balance--negative {
+    color: $danger;
+}
+
+.ledger-balance--nonnegative {
+    color: $success;
+}
+
+.ledger-table-scroll {
+    overflow-x: auto;
+}
+
+.ledger-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: start;
+
+    th,
+    td {
+        padding: $space;
+        border-bottom: 1px solid $border;
+        text-align: start;
+    }
+
+    td:nth-child(3) {
+        min-width: 10ch;
+    }
+
+    td:first-child,
+    td:nth-child(4),
+    td:nth-child(5),
+    td:last-child {
+        white-space: nowrap;
+    }
+
+    th:nth-child(4),
+    th:nth-child(5),
+    td:nth-child(4),
+    td:nth-child(5) {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.ledger-entry-list {
+    display: grid;
+}
+
+.ledger-entry-list {
+    list-style: none;
+    gap: $space;
+}
+
+.ledger-entry-block {
+    min-width: 0;
+}
+
+.ledger-entry-flow {
+    flex-shrink: 0;
+    width: 20px;
+    text-align: center;
+    font-size: 1.15rem;
+    color: $muted;
+}
+
+.ledger-entry-outflow {
+    color: $primary;
+}
+
+.ledger-entry-content.todo-task-content {
+    cursor: default;
+
+    &:hover {
+        background: transparent;
+    }
+}
+
+.btn.ledger-delete-action {
+    color: $danger;
+}
+
+.ledger-entry-block .todo-task-content__title {
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ledger-amount--positive {
+    color: $primary;
+}
+
+.ledger-amount--negative {
+    color: $success;
+}

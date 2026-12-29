@@ -31,7 +31,11 @@ test('desktop search sits between balanced account and preference columns', asyn
   assert.match(mobileStyles, /\.app-header \.global-search\s*\{\s*display: none;/);
 });
 
-test('mobile sync controls align to the right beside the language switcher', async () => {
+test('mobile header centers the scope switch between account avatar and preferences', async () => {
   const styles = await readProjectFile('src/styles.scss');
-  assert.match(styles, /@media \(max-width: 600px\)\s*\{\s*\.sync-controls\s*\{\s*margin-left: auto;/);
+  const panel = await readProjectFile('src/components/SyncPanel.tsx');
+  assert.match(styles, /&__scope\s*\{\s*grid-column: 2;/);
+  assert.match(styles, /&__preferences\s*\{[^}]*grid-column: 3;/);
+  assert.ok(panel.includes('<MobileSyncAccount '));
+  assert.match(panel, /className="sync-panel__account">\s*\{accountContent\}\s*\{scopeSwitch\}/);
 });
