@@ -174,8 +174,19 @@ body {
     }
 
     @media (max-width: 600px) {
-        .sync-controls {
-            margin-left: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        gap: 8px;
+
+        &__scope {
+            grid-column: 2;
+        }
+
+        &__preferences {
+            display: flex;
+            justify-content: flex-end;
+            min-width: 0;
+            grid-column: 3;
         }
     }
 

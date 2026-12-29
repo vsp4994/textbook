@@ -1,0 +1,51 @@
+$primary: var(--primary);
+$focus: var(--focus);
+$radius: 6px;
+$height: 30px;
+
+.scope-switch {
+    display: inline-flex;
+    flex-shrink: 0;
+
+    button {
+        min-height: $height;
+        padding: 4px 12px;
+        border: 1px solid $primary;
+        background: transparent;
+        color: $primary;
+        font: inherit;
+        font-size: 0.8rem;
+        cursor: pointer;
+
+        &:first-child {
+            border-radius: $radius 0 0 $radius;
+        }
+
+        &:last-child {
+            border-radius: 0 $radius $radius 0;
+            margin-left: -1px;
+        }
+
+        &[aria-pressed='true'] {
+            background: $primary;
+            color: var(--button-text);
+        }
+
+        &:hover:not(:disabled),
+        &:active:not(:disabled) {
+            border-color: var(--primary-hover);
+        }
+
+        &:focus-visible {
+            position: relative;
+            outline: 2px solid $focus;
+            outline-offset: 2px;
+            z-index: 1;
+        }
+
+        &:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    }
+}

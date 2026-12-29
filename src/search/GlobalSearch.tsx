@@ -5,11 +5,12 @@ import { SearchResultsList } from './SearchResultsList';
 import { SearchToggleButton } from './SearchToggleButton';
 import type { SearchResult } from './types';
 import { useGlobalSearch } from './useGlobalSearch';
+import { useLedgerSearch, type LedgerSearchOptions } from './useLedgerSearch';
 import { useI18n } from '../i18n';
 import { useKeyboardShortcuts } from '../keyboard';
 import { useMediaQuery, WEB_VIEW_QUERY } from '../hooks/useMediaQuery';
 
-export interface GlobalSearchProps {
+export interface GlobalSearchProps extends LedgerSearchOptions {
   document: AppDocument | null;
   onNavigate: (result: SearchResult) => void;
   mobileSearchContainer: HTMLElement | null;
@@ -28,13 +29,14 @@ export interface GlobalSearchProps {
  * lets the overlay's z-index compete in the root stacking context and cover
  * every screen element (header, content, and bottom nav) while searching.
  */
-export const GlobalSearch = ({ document, onNavigate, mobileSearchContainer }: GlobalSearchProps) => {
+export const GlobalSearch = ({ document, onNavigate, mobileSearchContainer, getLedgerSearchAccess }: GlobalSearchProps) => {
   const { t } = useI18n();
   const isWebView = useMediaQuery(WEB_VIEW_QUERY);
   const { isOpen, query, results, open, close, handleQueryChange, handleSelect } = useGlobalSearch({
     document,
     onNavigate,
   });
+  const ledgerSearch = useLedgerSearch(isOpen, query, getLedgerSearchAccess);
   const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
   useKeyboardShortcuts({
     handlers: {
@@ -50,13 +52,13 @@ export const GlobalSearch = ({ document, onNavigate, mobileSearchContainer }: Gl
     <div className="global-search">
       {isWebView ? (
         <SearchToggleButton isOpen={isOpen} onToggle={isOpen ? close : open} />
-      ) : mobileSearchContainer && createPortal(
+      ) : createPortal(
         <SearchToggleButton
           isOpen={isOpen}
           onToggle={isOpen ? close : open}
           className="search-floating-button"
         />,
-        mobileSearchContainer
+        mobileSearchContainer ?? globalThis.document.body
       )}
 
       {isOpen &&
@@ -70,8 +72,10 @@ export const GlobalSearch = ({ document, onNavigate, mobileSearchContainer }: Gl
           >
             <div className="global-search__panel" onClick={(e) => e.stopPropagation()}>
               <SearchBar value={query} onChange={handleQueryChange} onClose={close} />
-              {query.trim() && (
-                <SearchResultsList results={results} query={query} onSelect={handleSelect} />
+              {ledgerSearch.isLoading && <p role="status">{t('common.loading')}</p>}
+              {ledgerSearch.hasError && <p role="alert">{t('search.ledgerError')}</p>}
+              {query.trim() && (!ledgerSearch.isLoading || results.length > 0) && (
+                <SearchResultsList results={[...results, ...ledgerSearch.results]} query={query} onSelect={handleSelect} />
               )}
             </div>
           </div>,

@@ -1,9 +1,9 @@
 
 
-export type SearchResultKind = 'list' | 'category' | 'task';
+export type SearchResultKind = 'list' | 'category' | 'task' | 'entry';
 
-export interface SearchResult {
-  kind: SearchResultKind;
+interface ListSearchResult {
+  kind: Exclude<SearchResultKind, 'entry'>;
   id: string;
   listId: string;
   title: string;
@@ -15,6 +15,17 @@ export interface SearchResult {
   categoryIds: string[];
   todoId?: string;
 }
+
+export interface LedgerSearchResult {
+  kind: 'entry';
+  id: string;
+  accountId: string;
+  ownerKey: string;
+  title: string;
+  context: string;
+}
+
+export type SearchResult = ListSearchResult | LedgerSearchResult;
 
 export interface SearchNavigationTarget {
   /** Monotonic per-navigation token so each reveal expands only once. */

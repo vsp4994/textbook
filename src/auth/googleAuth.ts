@@ -77,6 +77,7 @@ interface GoogleWindow extends Window {
 
 export interface GoogleAuthSession {
   getAccessToken: () => string | null;
+  getAccessTokenDeadline: () => number | null;
   hasValidAccessToken: () => boolean;
   requestAccess: (emailAddress?: string) => Promise<void>;
   clearAccessToken: () => void;
@@ -163,6 +164,8 @@ export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => 
   };
 
   const getAccessToken = (): string | null => (hasValidAccessToken() ? accessToken : null);
+  const getAccessTokenDeadline = (): number | null =>
+    hasValidAccessToken() ? tokenExpiresAt - TOKEN_EXPIRY_SAFETY_MS : null;
 
   const requestAccess = async (emailAddress?: string): Promise<void> => {
     if (hasValidAccessToken()) return;
@@ -247,6 +250,7 @@ export const createGoogleAuthSession = (clientId: string): GoogleAuthSession => 
 
   return {
     getAccessToken,
+    getAccessTokenDeadline,
     hasValidAccessToken,
     requestAccess,
     clearAccessToken,
