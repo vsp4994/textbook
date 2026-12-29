@@ -1,4 +1,4 @@
-# Public availability — 2026.53.2
+# Public availability — 2026.53.3
 
 ## Owner publication blockers
 
@@ -11,26 +11,31 @@
   intended audience, jurisdiction and other required legal notices. Have the
   bilingual terms/policy reviewed for the intended distribution; do not assume the
   Google policy statement alone establishes organizational compliance.
+- Before offering Ledger to additional accounts, review the English and French
+  privacy and terms disclosures for financial entries and optional names
+  recorded as counterparties or under “Tracked for.” The current privacy
+  pages describe Notes storage and removal, but do not describe the separate
+  Ledger storage, sync, and retention behavior below.
 - Confirm the actual Pages hostname and configure all three public URLs in the
   existing Google OAuth project's branding/consent settings. Check authorized
   domains, domain verification, authorized JavaScript origin and production audience
   status as applicable. Preserve the existing client ID and scope.
 - Deploy only after release approval; verify public URLs without signing in and
-  test actual Google consent/reconnection. No deployment, commit, tag or push is
-  performed by this preparation task.
+  test actual Google consent/reconnection.
 
 ## Existing data controls and separate functional gaps
 
 Source reviewed: `src/indexedDbStorage.ts`, `src/hooks/useDocument.ts`,
 `src/auth/googleAuth.ts`, `src/googleDriveSync.ts`,
 `src/sync/DriveSyncContext.tsx`, `src/components/SyncPanel.tsx`,
-`src/App.tsx`, and `src/components/todo/`.
+`src/App.tsx`, `src/components/MobileSyncAccount.tsx`, `src/components/todo/`,
+and `src/features/ledger/`.
 
 | Area | Existing implementation | Gap (not implemented in this task) |
 | --- | --- | --- |
-| Export | JSON import; task content/description copying | No full-document JSON download, portable backup, or account-wide export UI. Content copying is not a complete export. |
-| Local deletion | Individual content deletion; successful sign-out clears the current account document and sync snapshot, legacy copy, remembered identity and token; browser site-data clearing | No in-app “erase all local data” across all account/guest/recovery keys. Sign-out requires a final successful sync and is disabled in offline/error/reauthorization states. Clearing origin data can affect other apps on that origin. |
-| Cloud deletion | Content deletions synchronize into the current Drive document; Google Drive's Manage apps controls can remove hidden app data | No app-level deletion of `textbook-data.json` or all matching cloud files. The Drive service has no DELETE operation. Sign-out leaves cloud data intact. |
+| Export | Notes JSON import; task content/description copying | No full-document download, portable backup, or account-wide export UI for Notes or Ledger. |
+| Local deletion | In-app content deletion, including Ledger entries and accounts; browser site-data clearing. Successful sign-out clears the current account’s Notes document and sync snapshot, legacy copy, remembered identity and token. | No in-app “erase all local data” across account, guest, and recovery records. Sign-out requires a final successful Notes sync and leaves the separate local Ledger snapshot on the device. Clearing origin data can affect other apps on that origin. |
+| Cloud deletion | Content deletions sync into the corresponding Drive document. Google Drive’s Manage apps controls can remove hidden app data. | No app-level deletion of `textbook-data.json`, `ledger.json`, or duplicate files. Sign-out leaves cloud data intact. |
 | Google revocation | Google Account third-party connections can remove access; `googleAuth.ts` defines a revocation helper | No exposed revocation action: sign-out calls `clearAccessToken`, not `revokeAccess`. The helper alone is not a user-facing control. Revocation does not imply cloud deletion. |
 
 These are separate follow-up product decisions, not synchronization changes for
@@ -38,12 +43,28 @@ this release. Validate whether external deletion/revocation controls and the lac
 of a user-friendly export meet the owner's legal and Google policy obligations
 before publication.
 
+## Release validation
+
+- All 82 automated tests passed, including the Chromium checks for Ledger and
+  the mobile account dialog. Lint, the production build, and the staged
+  release-version check also passed.
+
 ## Storage/security observations
 
-- Documents use IndexedDB `TodoAppDatabase` / `documents`; schema version unchanged.
+- Notes uses IndexedDB `TodoAppDatabase` / `documents`; its schema version is unchanged.
+- Ledger uses the separate `textbook-ledger` / `ledger-documents` IndexedDB store.
+  Production sync uses `ledger.json` in the same hidden Drive `appDataFolder`
+  with the existing `drive.appdata` scope. Development Ledger data is namespaced
+  separately and never syncs to Drive.
+- Production Ledger requires the approved Google account, an active document owner
+  that matches the verified user, and the same valid token used to verify that
+  identity. Losing authorization closes Ledger; signing out does not erase its
+  local snapshot or force pending Ledger edits to sync.
 - Remembered Google ID/name/email and active account ID use localStorage; preferences
-  are also local. Tokens and expiry use sessionStorage and memory, **not memory only**.
-  Expired stored token entries are not automatically purged just by expiration.
+  are also local. The short-lived Google access token is held in memory and may
+  be persisted with its expiry and client ID in localStorage for reuse across PWA
+  launches. Sign-out clears it. Expired tokens cannot be used; expiration alone
+  does not guarantee immediate removal from storage. No refresh token is stored.
 - The app has no developer document backend or application-level/end-to-end document
   encryption. Same-origin scripts can access browser storage.
 - Google Identity Services loads in the application even for guests; the public
@@ -61,16 +82,23 @@ before publication.
   JavaScript disabled. With JavaScript enabled, public pages follow the global
   `textbook.language` preference, falling back to browser language.
 - Verify phone/desktop layout, keyboard focus/skip links, screen-reader language
-  changes, and guest/authenticated actions: text buttons in the desktop header,
-  three labeled icon-only buttons at the bottom of the mobile tab-options menu.
+  changes, and guest/authenticated actions: text buttons in the desktop header
+  and labeled icon buttons in the mobile **Account and sync** dialog. On mobile,
+  check the avatar, sync actions, theme switch, and version in both scopes.
 - Verify modal text follows the current app language/theme, internal public links,
   Escape (including when focus is inside the document), Tab focus containment,
-  outside-click dismissal and focus restoration to the header/menu trigger.
+  outside-click dismissal and focus restoration to the header or account trigger.
 - Verify a previously installed service worker updates the pages/styles after the
   new deployment, and cached pages still open offline after worker activation.
 - Reopen the installed app with a valid Google session and confirm Drive syncs
   automatically. With an expired session, confirm the reconnect dialog appears
   and that choosing **Continue offline** lets you keep editing without repeated
   prompts. Reconnect and verify that pending edits sync.
+- With the approved account, create and edit Ledger accounts and entries,
+  verify totals across currencies, find an entry through global search, and
+  confirm account deletion removes its entries. Check offline editing and
+  Drive sync on retry or reopen without changing the Notes document. Verify
+  Ledger closes when authorization expires and that guests and other accounts
+  cannot open it or see Ledger search results in production.
 - Test export/removal instructions in the actual Google app/account context;
   Google UI labels can vary by language and account.

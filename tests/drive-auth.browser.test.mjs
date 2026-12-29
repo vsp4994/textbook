@@ -271,6 +271,7 @@ test('Google Drive reconnect and authorization in Chromium', {
   const clickText = (selector, text) => run(
     `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).find(button => button.textContent.trim() === ${JSON.stringify(text)}).click()`
   );
+  const openLedgerAccount = (name) => clickText('.ledger-account > span:first-child > span', name);
   const reset = async () => {
     await send('Page.navigate', { url: 'about:blank' });
     await wait(`location.href === 'about:blank'`);
@@ -388,7 +389,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await wait(`!document.querySelector('.sync-account-dialog').open`);
     const originalTheme = await run(`document.documentElement.dataset.theme`);
     await click('.sync-avatar');
-    assert.equal(await run(`document.querySelectorAll('.sync-account-dialog hr').length`), 2);
+    assert.match(await run(`document.querySelector('.sync-account-dialog .app-version').textContent.trim()`), /^v\d+\.\d+\.\d+$/);
     await click('.sync-account-dialog .theme-toggle');
     await wait(`!document.querySelector('.sync-account-dialog').open`);
     assert.notEqual(await run(`document.documentElement.dataset.theme`), originalTheme);
@@ -597,7 +598,7 @@ test('Google Drive reconnect and authorization in Chromium', {
       value.className,
     ])`), [['-INR1,000.00', 'ledger-balance--negative'], ['EUR6.10', 'ledger-balance--nonnegative']]);
 
-    await clickText('.ledger-account strong', 'Friend');
+    await openLedgerAccount('Friend');
     const tableValues = await run(`Array.from(document.querySelectorAll('.ledger-table tbody tr'),
       row => Array.from(row.cells).slice(0, -1).map(cell => cell.textContent))`);
     assert.equal(tableValues.length, 2);
@@ -805,7 +806,7 @@ test('Google Drive reconnect and authorization in Chromium', {
       [['opening_balance', -10000], ['money_received', 2000], ['money_given', 3000]]);
     assert.ok(cached.document.accounts.every((account) => !('type' in account)));
     assert.deepEqual(await run('driveTest.ledgerDocument()'), legacy);
-    await clickText('.ledger-account strong', 'Legacy loan');
+    await openLedgerAccount('Legacy loan');
     await ledgerTitle('Legacy loan');
     assert.match(await run(`document.querySelector('.ledger-view p:not([role])').textContent`), /^Debt/);
     assert.match(await run(`document.querySelector('.ledger-totals dd').textContent`), /-(?:EUR\s+|€)90\.00/);
@@ -851,7 +852,7 @@ test('Google Drive reconnect and authorization in Chromium', {
       const style = getComputedStyle(document.querySelector('.ledger-account'));
       return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
     })()`), ['0px', '6px', '0px', '6px']);
-    await clickText('.ledger-account strong', 'Loan');
+    await openLedgerAccount('Loan');
     await clickText('.ledger-table tbody tr:first-child button', 'Delete Entry');
     assert.equal(await run('document.activeElement.textContent'), 'Cancel');
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -879,11 +880,13 @@ test('Google Drive reconnect and authorization in Chromium', {
     await ledgerSynced();
     assert.deepEqual(await run('driveTest.ledgerDocument().entries.map(({ id }) => id)'), ['keep-until-account-deleted', 'keep-other']);
 
-    await clickText('.ledger-account strong', 'Loan');
+    await openLedgerAccount('Loan');
     await clickText('.ledger-heading button', 'Delete Account');
     assert.match(await run(`document.querySelector('${deleteDialog} p').textContent`), /Loan.*all its entries/);
+    const versionBeforeDeletion = await run(`Number(sessionStorage.getItem('mock-ledger-version'))`);
     await clickText(`${deleteDialog} button`, 'Delete');
     await ledgerTitle('Ledger');
+    await wait(`Number(sessionStorage.getItem('mock-ledger-version')) > ${versionBeforeDeletion}`);
     await ledgerSynced();
     assert.deepEqual(await run('driveTest.ledgerDocument().accounts.map(({ id }) => id)'), ['retain']);
     assert.deepEqual(await run('driveTest.ledgerDocument().entries.map(({ id }) => id)'), ['keep-other']);

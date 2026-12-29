@@ -25,14 +25,16 @@ The application is available in both **English and French**.
 
 - **Lists & Categories:** Create multiple lists and organize them with categories and subcategories.
 - **Task Management:** Add, edit, complete, delete, move, and reorder tasks.
-- **Notes & Links:** Save text notes, descriptions, website links, and references.
-- **Starred Items:** Mark important tasks and access them together in a dedicated view.
+- **Notes & Links:** Save Markdown notes, descriptions, and website links. Share links to TextBook from other apps on supported devices.
+- **Starred Items:** Mark important tasks and find them in Starred, the default view when you launch or reload the app with saved lists.
 - **Search:** Quickly find saved information across your lists.
 - **Easy Organization:** Copy content, paste multiple tasks, and customize how categories are displayed.
 - **Google Drive Sync:** Optionally connect your Google account to synchronize your data.
 - **Local Storage:** Keep your information saved locally in your browser, even without connecting Google Drive.
 - **Installable PWA:** Install TextBook like an app on your phone or computer.
+- **Themes & Account Details:** Switch between light and dark themes. On mobile, tap the account avatar for sync controls, theme settings, public information, and the app version.
 - **Bilingual Interface:** Easily switch between English and French according to your preference.
+- **Ledger (restricted access):** Track money given and received in accounts with their own currency, opening balance, and transaction history. Find entries through global search and see balances by currency. Ledger is available to the approved Google account in production and for local use in development; its storage and Drive sync are separate from Notes.
 
 ### 📌 Important
 
@@ -58,14 +60,16 @@ L'application est disponible en **anglais et en français**.
 
 - **Listes et catégories :** Créez plusieurs listes et organisez-les avec des catégories et sous-catégories.
 - **Gestion des tâches :** Ajoutez, modifiez, cochez, supprimez, déplacez et réorganisez vos tâches.
-- **Notes et liens :** Enregistrez des notes, des descriptions, des liens web et des références.
-- **Favoris :** Marquez les tâches importantes avec une étoile et retrouvez-les dans une vue dédiée.
+- **Notes et liens :** Enregistrez des notes au format Markdown, des descriptions et des liens web. Partagez des liens vers TextBook depuis d’autres applications sur les appareils compatibles.
+- **Favoris :** Marquez les tâches importantes avec une étoile et retrouvez-les dans les Favoris, la vue par défaut au lancement ou au rechargement si vous avez des listes enregistrées.
 - **Recherche :** Retrouvez rapidement les informations enregistrées dans vos listes.
 - **Organisation facile :** Copiez du contenu, collez plusieurs tâches et personnalisez l'affichage des catégories.
 - **Synchronisation Google Drive :** Connectez votre compte Google, si vous le souhaitez, pour synchroniser vos données.
 - **Stockage local :** Conservez vos informations directement dans votre navigateur, même sans connexion à Google Drive.
 - **Application installable (PWA) :** Installez TextBook comme une application sur votre téléphone ou votre ordinateur.
+- **Thèmes et compte :** Passez du thème clair au thème sombre. Sur mobile, touchez l’avatar du compte pour accéder aux commandes de synchronisation, au thème, aux pages d’information et à la version de l’application.
 - **Interface bilingue :** Passez facilement de l'anglais au français selon vos préférences.
+- **Ledger (registre à accès restreint) :** Suivez l’argent donné et reçu dans des comptes avec leur propre devise, un solde d’ouverture et un historique des opérations. Retrouvez les opérations via la recherche globale et consultez les soldes par devise. Le registre est réservé au compte Google autorisé en production et peut être utilisé localement en développement. Son stockage et sa synchronisation avec Drive sont distincts de ceux des notes.
 
 ### 📌 Important
 

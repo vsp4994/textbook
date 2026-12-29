@@ -1,12 +1,13 @@
 # App versions and production releases
 
-The app displays its `package.json` version beside the sync status on every screen
-size. Vite embeds it at build time. App versions are independent of IndexedDB schema
-and document versions: do not change those for a release.
+The production app displays its `package.json` version in the desktop Notes
+sidebar and the mobile **Account and sync** dialog. Vite embeds it at build time.
+App versions are independent of IndexedDB schema and document versions: do not
+change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.2**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.3**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -32,6 +33,27 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.3
+
+Prepared on 29 December 2026. Changes since `v2026.53.2`: [PR #9](https://github.com/vsp4994/textbook/pull/9)
+(`ledger/first-ledger-entry`, feature commit `77730d6`, merge `fa508f2`).
+
+- Add a Notes/Ledger switch for the approved, verified Google account. Ledger is
+  also available locally in development while signed out.
+- Create, edit, and delete Ledger accounts and entries. Record opening balances,
+  money given or received, dates, and descriptions, with optional counterparty and
+  “Tracked for” labels. See running balances, credit/debt/settled status, and totals
+  grouped by currency. Account currency locks once it has transactions; deleting
+  an account also deletes its entries after confirmation.
+- Include authorized Ledger entries in global search and jump directly to an
+  entry. Save Ledger edits offline in separate IndexedDB storage and sync
+  production data to `ledger.json` in Drive’s hidden app-data folder. Ledger sync
+  keeps local data if it detects a conflict and leaves the Notes document separate.
+- On mobile, open **Account and sync** from the header avatar to see sync status,
+  account actions, theme controls, About, Privacy, Terms, and the app version.
+- Add unit and Chromium regression coverage for Ledger balances, migration,
+  search, offline persistence, Drive sync and deletion, and access isolation.
 
 ## Release 2026.53.2
 
@@ -152,7 +174,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.53.1 --no-git-tag-version
+   npm version 2026.53.3 --no-git-tag-version
    ```
 
 3. Update the current-version declaration and public-availability heading, and
@@ -172,9 +194,10 @@ Each HTML file contains one language. The public-page helper follows the app's
 `textbook.language` preference (browser language as fallback); French documents live
 under `/textbook/fr/`. With JavaScript disabled, each URL retains its own language.
 The application displays those same documents inside the existing modal: desktop
-text actions are in the header, and mobile icon actions are at the bottom of the
-tab-options menu. Language/theme/embed parameters are ignored for precache matching
-so localized modal documents remain available offline after worker activation.
+text actions are in the header, and mobile icon actions are in the
+**Account and sync** dialog. Language/theme/embed parameters are ignored for
+precache matching so localized modal documents remain available offline after
+worker activation.
 `npm run build` and `npm run dev` compile the shared SCSS to ignored
 `public/legal.css`; after editing it during development, rerun
 `npm run build:public-styles`.

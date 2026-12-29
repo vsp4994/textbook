@@ -1,6 +1,26 @@
 # AI Coding Agent Instructions & Pre-Generation Checklist
 Must review and verify these rules before generating, modifying, refactoring, or reviewing code for this codebase.
 
+## TextBook feature boundaries
+
+- **Notes:** Store and sync Notes through `useDocument` and `DriveSyncContext`
+  (`TodoAppDatabase` / `documents`, `textbook-data.json`). Keep the selected
+  list in memory: a fresh launch defaults to Starred when lists exist, and
+  navigation alone must not persist a document, trigger sync, or request authorization.
+- **Ledger:** Keep Ledger under `src/features/ledger/`, with its own
+  `textbook-ledger` / `ledger-documents` IndexedDB store and `ledger.json` in
+  Drive’s hidden `appDataFolder`. Keep development records separate and
+  local-only. Preserve the production account restriction and require a matching
+  document owner and verified Drive credential when opening or searching Ledger.
+  A remembered account is not proof of authorization.
+- **Ledger edits and search:** Store amounts in integer minor units with
+  currency-specific precision and summarize each currency separately. Save edits
+  to IndexedDB before attempting Drive sync, preserve pending changes when
+  sync fails or conflicts, and keep search read-only.
+- **Header:** Keep Ledger’s sync status distinct from Notes. On mobile,
+  account actions, theme controls, public-page links, and the version belong in
+  `MobileSyncAccount`; on desktop, public-page links stay in the header.
+
 ---
 
 ## 1. Core Operating Principles & Rule Priority (Rules 1–12)

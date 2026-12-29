@@ -143,14 +143,16 @@ test('modal language/theme work without storage and embedded Escape requests dis
   assert.equal(result.messages[0][1], 'https://example.test');
 });
 
-test('desktop header and mobile menu actions reuse the localized existing modal', async () => {
+test('desktop header and mobile account actions open the same localized modal', async () => {
   const links = await readProjectFile('src/components/PublicLinks.tsx');
   const app = await readProjectFile('src/App.tsx');
   const panel = await readProjectFile('src/components/SyncPanel.tsx');
+  const mobileAccount = await readProjectFile('src/components/MobileSyncAccount.tsx');
   const modal = await readProjectFile('src/components/PublicInformationModal.tsx');
   const translations = await readProjectFile('src/i18n/translations.ts');
   assert.match(panel, /<PublicLinks variant="header"/);
-  assert.match(app, /<PublicLinks variant="menu"/);
+  assert.match(panel, /<MobileSyncAccount\b[^>]*onOpenPublicPage=\{onOpenPublicPage\}/);
+  assert.match(mobileAccount, /<PublicLinks variant="menu"/);
   assert.match(app, /<PublicInformationModal page=\{publicPage\}/);
   assert.match(links, /aria-haspopup="dialog"/);
   assert.match(links, /aria-label=\{t\(`legal\.\$\{page\}`\)\}/);
