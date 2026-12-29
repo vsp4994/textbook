@@ -45,12 +45,14 @@ export const LedgerEntryTable = ({ rows, onEdit, onDelete }: LedgerEntriesProps)
                 <td key={field} className={field === 'amount' ? row.amountClassName : undefined}>{row[field]}</td>
               ))}
               <td>
-                <div className="ledger-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => onEdit(row.entry)}>
-                    {t('ledger.editEntry')}
+                <div className="ledger-entry-actions">
+                  <button type="button" className="btn btn-outline"
+                    aria-label={t('ledger.editEntry')} title={t('ledger.editEntry')} onClick={() => onEdit(row.entry)}>
+                    <Icon name="ri-pencil-line" />
                   </button>
-                  <button type="button" className="btn btn-outline ledger-delete-action" onClick={() => onDelete(row.entry)}>
-                    {t('ledger.deleteEntry')}
+                  <button type="button" className="btn btn-outline ledger-delete-action"
+                    aria-label={t('ledger.deleteEntry')} title={t('ledger.deleteEntry')} onClick={() => onDelete(row.entry)}>
+                    <Icon name="ri-delete-bin-line" />
                   </button>
                 </div>
               </td>
@@ -63,9 +65,9 @@ export const LedgerEntryTable = ({ rows, onEdit, onDelete }: LedgerEntriesProps)
 };
 
 const FLOW_ICONS = {
-  opening_balance: 'ri-wallet-3-line',
-  money_given: 'ri-arrow-right-up-line',
-  money_received: 'ri-arrow-left-down-line',
+  opening_balance: 'ri-wallet-2-line',
+  money_given: 'ri-arrow-up-circle-line',
+  money_received: 'ri-arrow-down-circle-line',
 } as const;
 
 const formatMobileEntryTitle = (entry: LedgerEntry, currency: string, locale: string): { date: string; amount: string } => {
@@ -125,18 +127,18 @@ const LedgerEntryRow = ({ row, currency, onEdit, onDelete }: {
           <Icon name={FLOW_ICONS[row.entry.type]} />
         </span>
         <div className="todo-task-content ledger-entry-content">
-          <span className="todo-task-content__title">
+          <span className="todo-task-content__title-ledger">
             {title.date} •{' '}
             <span className={row.entry.type === 'money_given' ? 'ledger-entry-outflow' : undefined}>
               {title.amount}
             </span>
           </span>
           {row.entry.description?.trim() && (
-            <span className="todo-task-content__description">{row.entry.description}</span>
+            <span className="todo-task-content__description-ledger">{row.entry.description}</span>
           )}
         </div>
         <div ref={menuRef} className={`dropdown todo-menu${isMenuOpen ? ' open' : ''}${shouldFlipMenu ? ' flip-up' : ''}`}>
-          <button ref={triggerRef} type="button" className="icon-btn secondary"
+          <button ref={triggerRef} type="button" className="icon-btn secondary-ledger"
             aria-label={t('task.moreActions')} title={t('task.moreActions')}
             aria-expanded={isMenuOpen} aria-controls={menuId}
             onClick={() => setIsMenuOpen(!isMenuOpen)}>

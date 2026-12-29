@@ -1,4 +1,4 @@
-# Public availability — 2026.53.3
+# Public availability — 2026.53.4
 
 ## Owner publication blockers
 
@@ -45,9 +45,18 @@ before publication.
 
 ## Release validation
 
-- All 82 automated tests passed, including the Chromium checks for Ledger and
-  the mobile account dialog. Lint, the production build, and the staged
-  release-version check also passed.
+- Checked the pending 2026.53.4 working tree on 29 December 2026:
+  `npm run lint` and `npm run build` passed, including TypeScript compilation.
+- `npm test` passed all 82 tests, including the complete Chromium Ledger
+  migration, offline persistence, deletion, synchronization, and access-isolation
+  flows. Browser expectations now match the updated heading, status placement,
+  account padding, mobile entry classes/icons, and desktop icon actions.
+  Additional assertions verify accessible labels/tooltips and side-by-side
+  desktop entry buttons. No application behavior was changed to fix the tests.
+- The package files already declare 2026.53.4. The staged release-version check
+  has not been run for this release; run it once the release files are staged.
+  Manual checks below remain pending. No commit, release tag, or deployment
+  has been created for 2026.53.4.
 
 ## Storage/security observations
 
@@ -85,6 +94,16 @@ before publication.
   changes, and guest/authenticated actions: text buttons in the desktop header
   and labeled icon buttons in the mobile **Account and sync** dialog. On mobile,
   check the avatar, sync actions, theme switch, and version in both scopes.
+- Check solid category headers and icon buttons in both themes without glass
+  effects, including nested sticky headers while scrolling on mobile. Check
+  the smaller task/Ledger descriptions for readability and truncation.
+- Switch a task-description dialog between preview and edit with empty, short,
+  and long content. Verify its height stays at 90% of the viewport, the editor
+  fills the content area, and scrolling keeps the header/actions accessible.
+  Repeat on a short screen and with the mobile keyboard open.
+- In Ledger account details, verify the status/counterparty sits left-aligned
+  beneath the title. On desktop, check edit/delete icons stay side by side,
+  expose localized accessible names/tooltips, and work with keyboard navigation.
 - Verify modal text follows the current app language/theme, internal public links,
   Escape (including when focus is inside the document), Tab focus containment,
   outside-click dismissal and focus restoration to the header or account trigger.

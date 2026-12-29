@@ -25,26 +25,9 @@ $section-margin: 12px;
 
 .category-header,
 .icon-btn {
-    background: red;
-    // background: rgba(rgb(var(--glass)), 0.42);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    background-color: $card-bg;
     color: $text-muted;
     position: relative;
-    isolation: isolate;
-
-    @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-        background: rgba(rgb(var(--glass)), 0.38);
-        backdrop-filter: blur(10px) saturate(140%);
-        -webkit-backdrop-filter: blur(10px) saturate(140%);
-    }
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-
-    .category-header,
-    .icon-btn {
-        background: red;
-    }
 }
 
 @media (max-width: 600px) {
@@ -225,7 +208,9 @@ body {
     &--header {
         margin-left: auto;
 
-        @media (max-width: 600px) { display: none; }
+        @media (max-width: 600px) {
+            display: none;
+        }
     }
 
     &--menu {
@@ -238,11 +223,17 @@ body {
             padding: 8px;
             border-top: 1px solid var(--border-color);
 
-            button { min-width: 44px; min-height: 44px; }
+            button {
+                min-width: 44px;
+                min-height: 44px;
+            }
         }
     }
 
-    button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    button:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+    }
 }
 
 .public-information {
@@ -252,11 +243,26 @@ body {
         overflow-y: auto;
     }
 
-    h3 { color: var(--foreground); }
-    a { color: var(--primary); }
-    a:hover { color: var(--primary-hover); }
-    a:active { color: var(--foreground); }
-    a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    h3 {
+        color: var(--foreground);
+    }
+
+    a {
+        color: var(--primary);
+    }
+
+    a:hover {
+        color: var(--primary-hover);
+    }
+
+    a:active {
+        color: var(--foreground);
+    }
+
+    a:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 3px;
+    }
 
     iframe {
         width: 100%;
@@ -886,13 +892,14 @@ body {
 }
 
 .category-card {
-    background-color: $category-card-bg;
     border-radius: $border-radius;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
     overflow: visible;
 
     &.depth-1 {
         border-left: 1px solid #bd6b00;
+         @media (min-width: 601px) {
+                border: 0.5px solid #bd6b00;
+            }
     }
 
     &.depth-2 {
@@ -917,17 +924,17 @@ body {
 // while scrolling through a long list. 36px is the fixed sticky header height.
 @media (max-width: 600px) {
     .category-card.depth-1>.category-header {
-        top: 34px;
+        top: 44px;
         z-index: 20;
     }
 
     .category-card.depth-2>.category-header {
-        top: 68px;
+        top: 79px;
         z-index: 19;
     }
 
     .category-card.depth-3>.category-header {
-        top: 102px;
+        top: 114px;
         z-index: 18;
     }
 }
@@ -937,12 +944,12 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    border: 0.5px solid $border-color;
 
     @media (max-width: 600px) {
         position: sticky;
         top: 0;
         z-index: 20;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 
         .category-meta {
             .category-header-title-button {
@@ -1072,7 +1079,7 @@ body {
     align-items: center;
     gap: 4px;
     min-width: 0;
-    
+
     &__actions {
         display: flex;
         gap: 4px;
@@ -1174,7 +1181,29 @@ body {
         max-width: 100%;
         overflow: hidden;
         color: $text-muted;
-        font-size: 0.78rem;
+        font-size: 0.6rem;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__title-ledger {
+        width: 100%;
+        overflow-wrap: anywhere;
+        font-size: 0.8rem;
+
+        @media (max-width: 600px) {
+            font-size: 0.6rem;
+        }
+
+    }
+
+    &__description-ledger {
+        width: auto;
+        max-width: 100%;
+        overflow: hidden;
+        color: $text-muted;
+        font-size: 0.5rem;
         line-height: 1.3;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -1276,7 +1305,8 @@ body {
 .task-description-modal {
     display: flex;
     width: min(680px, 100%);
-    max-height: 90%;
+    height: 90vh;
+    height: 90dvh;
     box-sizing: border-box;
     flex-direction: column;
     gap: 16px;
@@ -1290,6 +1320,7 @@ body {
 
     &__header {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
@@ -1310,7 +1341,7 @@ body {
     &__editor {
         flex: 1 1 auto;
         overflow-wrap: anywhere;
-        min-height: 180px;
+        min-height: 0;
         overflow-y: auto;
     }
 
@@ -1357,10 +1388,12 @@ body {
         }
 
         input {
+            flex-shrink: 0;
             padding: 9px 10px;
         }
 
         textarea {
+            flex: 1 0 auto;
             min-height: 220px;
             padding: 10px;
             resize: vertical;
@@ -1375,6 +1408,7 @@ body {
 
     &__actions {
         display: flex;
+        flex-shrink: 0;
         flex-direction: column;
         gap: 8px;
         padding-top: 10px;
@@ -1393,6 +1427,7 @@ body {
 
     &__description-header {
         display: flex;
+        flex-shrink: 0;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
@@ -1515,6 +1550,16 @@ body {
     }
 
     &.secondary {
+        @media (hover: hover) and (pointer: fine) {
+            &:hover:not(:disabled) {
+                border-color: $primary-color;
+                color: $primary-color;
+            }
+        }
+    }
+
+    &.secondary-ledger {
+        background-color: rgba($primary-color, 0.15);
         @media (hover: hover) and (pointer: fine) {
             &:hover:not(:disabled) {
                 border-color: $primary-color;
@@ -2271,164 +2316,6 @@ body {
 
 .icon-primary {
     color: $primary-color;
-}
-
-.debug-json-panel {
-    width: 100%;
-    border: 1px solid $border-color;
-    border-radius: $border-radius;
-    background-color: var(--code-panel);
-    padding: 10px;
-    overflow: auto;
-    max-height: 50vh;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-    font-size: 0.78rem;
-    line-height: 1.45;
-    color: $text-color;
-
-    .debug-json-header {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-weight: 600;
-        font-size: 0.8rem;
-        color: $primary-color;
-        margin-bottom: 8px;
-        border-bottom: 1px dashed $border-color;
-        padding-bottom: 6px;
-
-        .debug-json-user {
-            margin-left: auto;
-            font-weight: 400;
-            color: $text-muted;
-            font-size: 0.72rem;
-        }
-    }
-
-    .json-viewer {
-        min-width: max-content;
-    }
-
-    .json-node {
-        &.json-node-container {
-            .json-toggle {
-                display: flex;
-                align-items: center;
-                gap: 4px;
-                background: none;
-                border: none;
-                color: $text-color;
-                font: inherit;
-                cursor: pointer;
-                padding: 1px 2px;
-                border-radius: 3px;
-                text-align: left;
-
-                &:hover:not(:disabled) {
-                    background-color: rgba($primary-color, 0.12);
-                }
-
-                &.json-toggle-empty {
-                    cursor: default;
-
-                    &:hover {
-                        background: none;
-                    }
-                }
-
-                .json-caret {
-                    display: inline-block;
-                    color: $text-muted;
-                    width: 12px;
-                    flex-shrink: 0;
-                }
-
-                .json-bracket {
-                    color: var(--syntax-label);
-                }
-
-                .json-ellipsis {
-                    color: $text-muted;
-                }
-
-                .json-count {
-                    color: $text-muted;
-                }
-            }
-        }
-
-        &.json-leaf {
-            padding: 1px 2px;
-            text-align: left;
-        }
-
-        .json-label {
-            color: var(--syntax-label);
-        }
-
-        .json-children {
-            margin-left: 18px;
-            border-left: 1px dashed rgba($border-color, 0.6);
-            padding-left: 6px;
-        }
-    }
-
-    .json-string {
-        color: var(--syntax-string);
-    }
-
-    .json-number {
-        color: var(--syntax-number);
-    }
-
-    .json-boolean {
-        color: var(--syntax-boolean);
-    }
-
-    .json-null {
-        color: $text-muted;
-        font-style: italic;
-    }
-}
-
-.markdown-preview-dialog {
-    position: fixed;
-    inset: 0;
-    margin: auto;
-    padding: 0;
-    text-align: left;
-    width: min(680px, 100vw);
-    overflow-y: auto;
-    border: 1px solid $border-color;
-    border-radius: 10px;
-    background: $card-bg;
-    color: $text-color;
-
-    &::backdrop {
-        background: rgba(0, 0, 0, 0.5);
-    }
-}
-
-.markdown-preview-header {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 10px;
-    background: $card-bg;
-    border-bottom: 1px solid $border-color;
-    font-size: 0.9rem;
-    font-weight: 600;
-
-    .markdown-preview-title {
-        flex: 1;
-        min-width: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
 }
 
 .global-search {

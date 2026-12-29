@@ -69,7 +69,7 @@ const AccountDetails = ({ summary, isWebView, onEdit, onDelete }: {
   onDelete: (entry: LedgerEntry) => void;
 }) => {
   const { t, locale } = useI18n();
-  const { account, balance, totalGiven, totalReceived, status, rows } = summary;
+  const { account, balance, totalGiven, totalReceived, rows } = summary;
   const { currency } = account;
   const format = (amount: number) => formatLedgerAmount(amount, account.currency, locale);
   const totals: LedgerTotal[] = [
@@ -89,7 +89,6 @@ const AccountDetails = ({ summary, isWebView, onEdit, onDelete }: {
   const EntryView = isWebView ? LedgerEntryTable : LedgerEntryBlocks;
   return (
     <>
-      <p>{accountStatusLabel(t, status)}{account.counterparty && ` · ${account.counterparty}`}</p>
       <LedgerTotals totals={totals} isWebView={isWebView} />
       {entryRows.length === 0
         ? <p className="empty-state">{t('ledger.noTransactions')}</p>
@@ -172,7 +171,15 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
                 <Icon name="ri-arrow-left-line" />
               </button>
             )}
-            <h2 ref={heading} tabIndex={-1}>{getTitle()}</h2>
+            <div>
+              <h4 ref={heading} tabIndex={-1}>{getTitle()}</h4>
+              {currentAccount && (
+                <small>
+                  {accountStatusLabel(t, currentAccount.status)}
+                  {currentAccount.account.counterparty && ` · ${currentAccount.account.counterparty}`}
+                </small>
+              )}
+            </div>
           </div>
           {document && (page.kind === 'home' || currentAccount) && (
             <div className="ledger-actions">

@@ -7,7 +7,7 @@ change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.3**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.4**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -33,6 +33,34 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.4
+
+Prepared on 29 December 2026. Changes since `v2026.53.3` (`3c531b5`):
+the pending working-tree changes on `main`. At preparation, local `main` and
+the recorded `origin/main` both still point to that release tag; there are no
+subsequent commits or branch merges to attribute to this release.
+
+- Show Ledger account status and optional counterparty directly beneath the
+  account heading, left-aligned.
+- Replace desktop Ledger entry edit/delete text buttons with labeled,
+  tooltip-equipped icon buttons that remain side by side. Refresh mobile
+  transaction icons, typography, account spacing, and entry-menu styling.
+- Keep the task-description dialog at 90% of the viewport height in both
+  preview and edit modes. Scroll content inside the dialog, keep its header
+  and actions visible, and expand the editor into the available space.
+- Remove desktop/mobile glass effects, the dedicated mobile glass stylesheet,
+  and unused glass theme variables. Use solid theme-aware header/button surfaces.
+- Refine category borders and mobile sticky-header offsets, reduce task
+  description text size, and remove debug JSON/legacy Markdown-preview styles.
+- Keep Notes/Ledger storage, authorization, synchronization, and document/schema
+  versions unchanged.
+
+Lint, production build, and all 82 automated tests pass. Browser regression
+expectations match the updated Ledger design, with additional checks for
+accessible, side-by-side desktop entry actions. See
+[production-readiness.md](production-readiness.md) for required manual
+validation and the staged release-version check before tagging.
 
 ## Release 2026.53.3
 
@@ -174,7 +202,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.53.3 --no-git-tag-version
+   npm version 2026.53.4 --no-git-tag-version
    ```
 
 3. Update the current-version declaration and public-availability heading, and

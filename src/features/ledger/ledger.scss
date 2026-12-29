@@ -63,7 +63,8 @@ $heading-action-size: 30px;
 .ledger-heading {
     justify-content: space-between;
 
-    h2 {
+    h4,
+    p {
         margin: 0;
         text-align: left;
     }
@@ -74,6 +75,7 @@ $heading-action-size: 30px;
     align-items: center;
     gap: $space;
     min-width: 0;
+    text-align: left;
 }
 
 .ledger-heading__back {
@@ -275,9 +277,6 @@ $heading-action-size: 30px;
 
 .ledger-accounts {
     list-style: none;
-}
-
-.ledger-accounts {
     display: grid;
     gap: $space;
 }
@@ -289,8 +288,7 @@ $heading-action-size: 30px;
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    padding: 0;
-    padding-inline: 6px;
+    padding: 2px 6px;
     border: 1px solid $border;
     border-radius: $radius;
     background: $surface;
@@ -357,6 +355,18 @@ $heading-action-size: 30px;
     overflow-x: auto;
 }
 
+.ledger-entry-actions {
+    display: flex;
+    gap: $space;
+
+    .btn {
+        flex-shrink: 0;
+        width: $heading-action-size;
+        height: $heading-action-size;
+        padding: 0;
+    }
+}
+
 .ledger-table {
     width: 100%;
     border-collapse: collapse;
@@ -391,9 +401,6 @@ $heading-action-size: 30px;
 
 .ledger-entry-list {
     display: grid;
-}
-
-.ledger-entry-list {
     list-style: none;
     gap: $space;
 }
@@ -406,7 +413,7 @@ $heading-action-size: 30px;
     flex-shrink: 0;
     width: 20px;
     text-align: center;
-    font-size: 1.15rem;
+    font-size: 1.2rem;
     color: $muted;
 }
 

@@ -265,7 +265,7 @@ test('Google Drive reconnect and authorization in Chromium', {
   const { send, run } = browser;
   const wait = (expression) => waitFor(() => run(expression), expression);
   const ledgerTitle = (title) =>
-    wait(`document.querySelector('.ledger-heading :is(h1, h2, h3)')?.textContent === ${JSON.stringify(title)}`);
+    wait(`document.querySelector('.ledger-heading h4')?.textContent === ${JSON.stringify(title)}`);
   const status = (value) => wait(`window.driveTest?.status() === ${JSON.stringify(value)}`);
   const click = (selector) => run(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const clickText = (selector, text) => run(
@@ -501,7 +501,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await ledgerStatus('Ledger synced');
     assert.equal(await run('driveTest.ledgerDocument().entries[0].amountMinor'), -100000);
     assert.equal(await run(`Boolean(document.querySelector('.ledger-totals dd.ledger-balance--negative'))`), true);
-    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Debt/);
+    assert.match(await run(`document.querySelector('.ledger-heading small').textContent`), /^Debt/);
     const ledgerCalls = await run('driveTest.ledgerCalls.length');
     await clickText('.ledger button', 'Add Entry');
     assert.match(await run(`document.querySelector('.ledger summary').textContent`), /Home loan/);
@@ -602,6 +602,15 @@ test('Google Drive reconnect and authorization in Chromium', {
     const tableValues = await run(`Array.from(document.querySelectorAll('.ledger-table tbody tr'),
       row => Array.from(row.cells).slice(0, -1).map(cell => cell.textContent))`);
     assert.equal(tableValues.length, 2);
+    assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-table tbody tr:first-child .ledger-entry-actions button'),
+      button => [button.getAttribute('aria-label'), button.title, button.querySelector('.ri').classList[1], button.textContent.trim()])`),
+      [['Edit Entry', 'Edit Entry', 'ri-pencil-line', ''], ['Delete Entry', 'Delete Entry', 'ri-delete-bin-line', '']]);
+    assert.equal(await run(`(() => {
+      const buttons = document.querySelectorAll('.ledger-table tbody tr:first-child .ledger-entry-actions button');
+      const edit = buttons[0].getBoundingClientRect();
+      const remove = buttons[1].getBoundingClientRect();
+      return edit.top === remove.top && edit.right < remove.left;
+    })()`), true);
     assert.equal(await run(`document.querySelector('.ledger-totals dd').textContent.includes('EUR')`), true);
     assert.equal(await run(`document.querySelector('.ledger-totals dt .ri') === null`), true);
     await setMobileViewport();
@@ -618,18 +627,18 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.equal(await run(`document.querySelector('.ledger-totals__label').textContent`), 'Balance');
     assert.equal(await run(`getComputedStyle(document.querySelector('.ledger-totals__label')).clipPath`), 'inset(50%)');
     assert.equal(await run(`document.querySelector('.ledger table') === null`), true);
-    const mobileTitles = await run(`Array.from(document.querySelectorAll('.ledger-entry-block .todo-task-content__title'),
+    const mobileTitles = await run(`Array.from(document.querySelectorAll('.ledger-entry-block .todo-task-content__title-ledger'),
       title => title.textContent)`);
     assert.ok(mobileTitles.every(title => /^\d{2}\/\d{2}\/\d{2} • .+ €$/.test(title)));
     assert.equal(mobileTitles.some(title => title.endsWith('5.10 €')), true);
-    assert.equal(await run(`document.querySelector('.ledger-entry-block .todo-task-content__description').textContent`), 'Keep this draft');
+    assert.equal(await run(`document.querySelector('.ledger-entry-block .todo-task-content__description-ledger').textContent`), 'Keep this draft');
     assert.equal(await run(`document.querySelector('.ledger-entry-field, .ledger-entry-block input[type="checkbox"], .ledger-entry-block .ri-star-line, .ledger-entry-block .ri-eye-line') === null`), true);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-entry-flow .ri'), icon => icon.classList[1])`),
-      ['ri-arrow-right-up-line', 'ri-arrow-right-up-line']);
+      ['ri-arrow-up-circle-line', 'ri-arrow-up-circle-line']);
     assert.equal(await run(`(() => {
       const block = document.querySelector('.ledger-entry-block');
       const icon = block.querySelector('.ledger-entry-flow').getBoundingClientRect();
-      const title = block.querySelector('.todo-task-content__title').getBoundingClientRect();
+      const title = block.querySelector('.todo-task-content__title-ledger').getBoundingClientRect();
       return icon.right <= title.left && getComputedStyle(block.querySelector('.todo-row')).display === 'flex';
     })()`), true);
     await click('.ledger-entry-block .todo-menu > button');
@@ -637,7 +646,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await wait(`document.querySelector('.ledger-entry-block__edit') === null`);
     await click('.ledger-entry-block .todo-menu > button');
-    await run(`document.querySelector('.ledger-heading h2').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
+    await run(`document.querySelector('.ledger-heading h4').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))`);
     await wait(`document.querySelector('.ledger-entry-block__edit') === null`);
     assert.equal(await run('document.documentElement.scrollWidth'), 360);
     assert.equal(await run(`Array.from(document.querySelectorAll('.ledger-heading-action')).every(button => {
@@ -681,7 +690,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await setField('.ledger select[name="type"]', 'money_received');
     await clickText('.ledger-entry-form button[type="submit"]', 'Save');
     await ledgerTitle('Friend loan');
-    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Debt/);
+    assert.match(await run(`document.querySelector('.ledger-heading small').textContent`), /^Debt/);
     await ledgerStatus('Ledger synced');
     await run(`Array.from(document.querySelectorAll('.ledger tbody tr'))
       .find(row => row.textContent.includes('Keep this draft')).querySelector('button').click()`);
@@ -691,7 +700,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     await send('Input.insertText', { text: '6.25' });
     await clickText('.ledger-entry-form button[type="submit"]', 'Save');
     await ledgerTitle('Friend loan');
-    assert.match(await run(`document.querySelector('.ledger-view > p').textContent`), /^Credit/);
+    assert.match(await run(`document.querySelector('.ledger-heading small').textContent`), /^Credit/);
     await ledgerStatus('Ledger synced');
     assert.deepEqual(await run('driveTest.calls'), []);
     const editedRemote = await run('driveTest.ledgerDocument()');
@@ -808,7 +817,7 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.deepEqual(await run('driveTest.ledgerDocument()'), legacy);
     await openLedgerAccount('Legacy loan');
     await ledgerTitle('Legacy loan');
-    assert.match(await run(`document.querySelector('.ledger-view p:not([role])').textContent`), /^Debt/);
+    assert.match(await run(`document.querySelector('.ledger-heading small').textContent`), /^Debt/);
     assert.match(await run(`document.querySelector('.ledger-totals dd').textContent`), /-(?:EUR\s+|€)90\.00/);
     await run('driveTest.ledgerFailure = false');
     await clickText('.ledger button', 'Retry Ledger sync');
@@ -851,15 +860,15 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.deepEqual(await run(`(() => {
       const style = getComputedStyle(document.querySelector('.ledger-account'));
       return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft];
-    })()`), ['0px', '6px', '0px', '6px']);
+    })()`), ['2px', '6px', '2px', '6px']);
     await openLedgerAccount('Loan');
-    await clickText('.ledger-table tbody tr:first-child button', 'Delete Entry');
+    await click('.ledger-table tbody tr:first-child button[aria-label="Delete Entry"]');
     assert.equal(await run('document.activeElement.textContent'), 'Cancel');
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await wait(`!document.querySelector('${deleteDialog}')`);
     assert.equal(await run(`document.querySelectorAll('.ledger-table tbody tr').length`), 2);
 
-    await clickText('.ledger-table tbody tr:first-child button', 'Delete Entry');
+    await click('.ledger-table tbody tr:first-child button[aria-label="Delete Entry"]');
     await run('driveTest.failLedgerPut = true');
     await clickText(`${deleteDialog} button`, 'Delete');
     await wait(`Boolean(document.querySelector('${deleteDialog} [role="alert"]'))`);
