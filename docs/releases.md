@@ -7,7 +7,7 @@ change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.4**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.5**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -33,6 +33,29 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.5
+
+Prepared on 30 December 2026. Changes since `v2026.53.4` (`37d8d68`):
+the staged changes on `main`. At preparation, local `main` and the recorded
+`origin/main` still point to that release tag; there are no subsequent commits
+or branch merges to attribute to this release.
+
+- Show the amount before the date in mobile Ledger transaction titles, with
+  the date styled as secondary text.
+- Increase mobile Ledger title text from `0.6rem` to `0.7rem`, Ledger
+  description/date text from `0.5rem` to `0.6rem`, and Notes task-description
+  text from `0.6rem` to `0.7rem`.
+- Use the theme border color instead of orange around first-level categories
+  on desktop; retain the mobile left-border accent.
+- Keep account/entry operations, storage, authorization, synchronization, and
+  document/schema versions unchanged.
+
+Lint, production build, and all 82 automated tests pass. Browser checks now
+verify amount-first mobile titles, secondary dates, and optional descriptions
+separately. Each test reset clears the emulated viewport to prevent cascading
+failures. See [production-readiness.md](production-readiness.md) for remaining
+manual checks and staged release-version validation before tagging.
 
 ## Release 2026.53.4
 
@@ -202,7 +225,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.53.4 --no-git-tag-version
+   npm version 2026.53.5 --no-git-tag-version
    ```
 
 3. Update the current-version declaration and public-availability heading, and

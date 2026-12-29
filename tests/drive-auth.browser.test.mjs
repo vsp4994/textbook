@@ -273,6 +273,7 @@ test('Google Drive reconnect and authorization in Chromium', {
   );
   const openLedgerAccount = (name) => clickText('.ledger-account > span:first-child > span', name);
   const reset = async () => {
+    await send('Emulation.clearDeviceMetricsOverride');
     await send('Page.navigate', { url: 'about:blank' });
     await wait(`location.href === 'about:blank'`);
     await send('Storage.clearDataForOrigin', { origin, storageTypes: 'all' });
@@ -629,9 +630,14 @@ test('Google Drive reconnect and authorization in Chromium', {
     assert.equal(await run(`document.querySelector('.ledger table') === null`), true);
     const mobileTitles = await run(`Array.from(document.querySelectorAll('.ledger-entry-block .todo-task-content__title-ledger'),
       title => title.textContent)`);
-    assert.ok(mobileTitles.every(title => /^\d{2}\/\d{2}\/\d{2} • .+ €$/.test(title)));
-    assert.equal(mobileTitles.some(title => title.endsWith('5.10 €')), true);
-    assert.equal(await run(`document.querySelector('.ledger-entry-block .todo-task-content__description-ledger').textContent`), 'Keep this draft');
+    assert.equal(mobileTitles.length, 2);
+    assert.ok(mobileTitles.every(title => /^.+ € • \d{2}\/\d{2}\/\d{2}$/.test(title)));
+    assert.equal(mobileTitles.some(title => title.startsWith('5.10 € • ')), true);
+    const mobileDates = await run(`Array.from(document.querySelectorAll('.ledger-entry-block .todo-task-content__title-ledger > .todo-task-content__description-ledger'),
+      date => date.textContent)`);
+    assert.equal(mobileDates.length, 2);
+    assert.ok(mobileDates.every(date => /^\d{2}\/\d{2}\/\d{2}$/.test(date)));
+    assert.equal(await run(`document.querySelector('.ledger-entry-block .ledger-entry-content > .todo-task-content__description-ledger').textContent`), 'Keep this draft');
     assert.equal(await run(`document.querySelector('.ledger-entry-field, .ledger-entry-block input[type="checkbox"], .ledger-entry-block .ri-star-line, .ledger-entry-block .ri-eye-line') === null`), true);
     assert.deepEqual(await run(`Array.from(document.querySelectorAll('.ledger-entry-flow .ri'), icon => icon.classList[1])`),
       ['ri-arrow-up-circle-line', 'ri-arrow-up-circle-line']);

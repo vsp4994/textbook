@@ -128,10 +128,11 @@ const LedgerEntryRow = ({ row, currency, onEdit, onDelete }: {
         </span>
         <div className="todo-task-content ledger-entry-content">
           <span className="todo-task-content__title-ledger">
-            {title.date} •{' '}
             <span className={row.entry.type === 'money_given' ? 'ledger-entry-outflow' : undefined}>
-              {title.amount}
+              {title.amount} •{' '}
             </span>
+            {/* {title.date} */}
+            <span className="todo-task-content__description-ledger">{title.date}</span>
           </span>
           {row.entry.description?.trim() && (
             <span className="todo-task-content__description-ledger">{row.entry.description}</span>

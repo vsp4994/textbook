@@ -1,4 +1,4 @@
-# Public availability — 2026.53.4
+# Public availability — 2026.53.5
 
 ## Owner publication blockers
 
@@ -45,18 +45,18 @@ before publication.
 
 ## Release validation
 
-- Checked the pending 2026.53.4 working tree on 29 December 2026:
+- Checked the pending 2026.53.5 working tree on 30 December 2026:
   `npm run lint` and `npm run build` passed, including TypeScript compilation.
-- `npm test` passed all 82 tests, including the complete Chromium Ledger
-  migration, offline persistence, deletion, synchronization, and access-isolation
-  flows. Browser expectations now match the updated heading, status placement,
-  account padding, mobile entry classes/icons, and desktop icon actions.
-  Additional assertions verify accessible labels/tooltips and side-by-side
-  desktop entry buttons. No application behavior was changed to fix the tests.
-- The package files already declare 2026.53.4. The staged release-version check
+- `npm test` passed all 82 tests, including the Chromium Ledger production,
+  migration, deletion, and access-isolation flows. Browser assertions now
+  verify amount-first mobile titles and distinguish secondary dates from
+  optional descriptions. Each test reset clears the emulated viewport so a
+  failed mobile check cannot leave later tests in mobile view. No application
+  behavior was changed to fix the tests.
+- The package files already declare 2026.53.5. The staged release-version check
   has not been run for this release; run it once the release files are staged.
   Manual checks below remain pending. No commit, release tag, or deployment
-  has been created for 2026.53.4.
+  has been created for 2026.53.5.
 
 ## Storage/security observations
 
@@ -104,6 +104,11 @@ before publication.
 - In Ledger account details, verify the status/counterparty sits left-aligned
   beneath the title. On desktop, check edit/delete icons stay side by side,
   expose localized accessible names/tooltips, and work with keyboard navigation.
+- On mobile, verify Ledger rows show amount first, then the secondary date,
+  with an optional description below. Check the larger title/description text
+  for readability, truncation, and horizontal overflow. On desktop, verify
+  first-level category borders follow both themes; on mobile, retain the
+  left-border accent.
 - Verify modal text follows the current app language/theme, internal public links,
   Escape (including when focus is inside the document), Tab focus containment,
   outside-click dismissal and focus restoration to the header or account trigger.
