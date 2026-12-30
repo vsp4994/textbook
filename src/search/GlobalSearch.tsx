@@ -3,6 +3,7 @@ import type { AppDocument } from '../types';
 import { SearchBar } from './SearchBar';
 import { SearchResultsList } from './SearchResultsList';
 import { SearchToggleButton } from './SearchToggleButton';
+import { FloatingSearchButton } from './FloatingSearchButton';
 import type { SearchResult } from './types';
 import { useGlobalSearch } from './useGlobalSearch';
 import { useLedgerSearch, type LedgerSearchOptions } from './useLedgerSearch';
@@ -52,13 +53,12 @@ export const GlobalSearch = ({ document, onNavigate, mobileSearchContainer, getL
     <div className="global-search">
       {isWebView ? (
         <SearchToggleButton isOpen={isOpen} onToggle={isOpen ? close : open} />
-      ) : createPortal(
-        <SearchToggleButton
+      ) : (
+        <FloatingSearchButton
           isOpen={isOpen}
           onToggle={isOpen ? close : open}
-          className="search-floating-button"
-        />,
-        mobileSearchContainer ?? globalThis.document.body
+          container={mobileSearchContainer}
+        />
       )}
 
       {isOpen &&

@@ -34,7 +34,7 @@ The application is available in both **English and French**.
 - **Installable PWA:** Install TextBook like an app on your phone or computer.
 - **Themes & Account Details:** Switch between light and dark themes. On mobile, tap the account avatar for sync controls, theme settings, public information, and the app version.
 - **Bilingual Interface:** Easily switch between English and French according to your preference.
-- **Ledger (restricted access):** Track money given and received in accounts with their own currency, opening balance, and transaction history. Find entries through global search and see balances by currency. Ledger is available to the approved Google account in production and for local use in development; its storage and Drive sync are separate from Notes.
+- **Ledger (restricted access):** Track money given and received in accounts with their own currency, opening balance, and transaction history. Find entries through global search and see balances by currency. On mobile, tap an entry to edit it; delete it from the edit heading after confirmation. Add/edit forms have Cancel and Save controls, with floating search hidden while the form is open. Ledger is available to the approved Google account in production and for local use in development; its storage and Drive sync are separate from Notes.
 
 ### 📌 Important
 
@@ -69,7 +69,7 @@ L'application est disponible en **anglais et en français**.
 - **Application installable (PWA) :** Installez TextBook comme une application sur votre téléphone ou votre ordinateur.
 - **Thèmes et compte :** Passez du thème clair au thème sombre. Sur mobile, touchez l’avatar du compte pour accéder aux commandes de synchronisation, au thème, aux pages d’information et à la version de l’application.
 - **Interface bilingue :** Passez facilement de l'anglais au français selon vos préférences.
-- **Ledger (registre à accès restreint) :** Suivez l’argent donné et reçu dans des comptes avec leur propre devise, un solde d’ouverture et un historique des opérations. Retrouvez les opérations via la recherche globale et consultez les soldes par devise. Le registre est réservé au compte Google autorisé en production et peut être utilisé localement en développement. Son stockage et sa synchronisation avec Drive sont distincts de ceux des notes.
+- **Ledger (registre à accès restreint) :** Suivez l’argent donné et reçu dans des comptes avec leur propre devise, un solde d’ouverture et un historique des opérations. Retrouvez les opérations via la recherche globale et consultez les soldes par devise. Sur mobile, touchez une opération pour la modifier ; supprimez-la depuis l’en-tête de modification après confirmation. Les formulaires d’ajout et de modification proposent Annuler et Enregistrer ; le bouton de recherche flottant est masqué pendant leur affichage. Le registre est réservé au compte Google autorisé en production et peut être utilisé localement en développement. Son stockage et sa synchronisation avec Drive sont distincts de ceux des notes.
 
 ### 📌 Important
 

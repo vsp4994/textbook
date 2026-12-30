@@ -498,7 +498,7 @@ body {
 }
 
 .list-wrapper {
-    background-color: $card-bg;
+    background-color: $bg-color;
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -897,9 +897,10 @@ body {
 
     &.depth-1 {
         border-left: 1px solid #bd6b00;
-         @media (min-width: 601px) {
-                border: 0.5px solid $border-color;
-            }
+
+        @media (min-width: 601px) {
+            border: 1px solid $border-color;
+        }
     }
 
     &.depth-2 {
@@ -944,7 +945,6 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    border: 0.5px solid $border-color;
 
     @media (max-width: 600px) {
         position: sticky;
@@ -1560,6 +1560,7 @@ body {
 
     &.secondary-ledger {
         background-color: rgba($primary-color, 0.15);
+
         @media (hover: hover) and (pointer: fine) {
             &:hover:not(:disabled) {
                 border-color: $primary-color;

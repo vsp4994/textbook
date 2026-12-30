@@ -7,7 +7,7 @@ change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.5**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.6**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -33,6 +33,43 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.6
+
+Prepared on 30 December 2026. Changes since `v2026.53.5` (`1160fa9`):
+the staged changes on `main`. At preparation, local `main` and the recorded
+`origin/main` still point to that release tag; there are no subsequent commits
+or branch merges to attribute to this release.
+
+- Make each mobile Ledger transaction a keyboard-accessible button that opens
+  Edit Entry; remove the per-entry options menu. Give entries a subtle
+  theme-aware background, rounded corners, no border, and tighter spacing.
+- Show **Edit Entry • Account name**, with the account name in smaller,
+  secondary text, instead of a read-only Account field. Put Delete Entry at
+  the right of the heading, reuse the desktop entry-action component, and
+  preserve confirmation and unsaved form values when deletion is cancelled.
+  Successful deletion returns to the account details.
+- Share the Add/Edit Entry footer with Cancel and Save side by side. On mobile,
+  reduce non-button form text, expand the description textarea into the remaining
+  height, and keep the footer at the bottom. Center both forms on desktop,
+  retaining their 500px maximum width.
+- Add Cancel to Add Entry: discard the entry draft and return to the originating
+  account or Ledger home without saving an entry.
+- Hide mobile floating search in both entry forms and restore it on exit.
+  Extract `FloatingSearchButton` and a shared visibility provider/hook so other
+  views can request hiding without overriding another view's request.
+  Desktop search and keyboard shortcuts remain unchanged.
+- Use the app background for Notes list wrappers, increase first-level desktop
+  category borders to 1px, and remove the category-header border.
+- Keep Notes/Ledger business rules, storage, authorization, synchronization,
+  dependencies, and document/schema versions unchanged.
+
+Lint, production build, and all 82 automated tests pass. Chromium regression
+checks cover mobile entry activation, form headings/actions, expanding
+descriptions, add-entry cancellation from both origins, deletion cancellation,
+and floating-search hiding/restoration, including leaving Ledger while editing.
+See [production-readiness.md](production-readiness.md) for remaining manual
+checks and staged release-version validation before tagging.
 
 ## Release 2026.53.5
 
@@ -225,7 +262,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.53.5 --no-git-tag-version
+   npm version 2026.53.6 --no-git-tag-version
    ```
 
 3. Update the current-version declaration and public-availability heading, and

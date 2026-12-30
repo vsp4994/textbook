@@ -19,7 +19,7 @@ import {
   type LedgerEntryInput,
 } from './ledgerModel';
 
-const useLedgerSubmission = () => {
+const useLedgerSubmission = (onSavingChange?: (isSaving: boolean) => void) => {
   const { t } = useI18n();
   const busy = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -30,6 +30,7 @@ const useLedgerSubmission = () => {
     if (busy.current) return;
     busy.current = true;
     setIsSaving(true);
+    onSavingChange?.(true);
     setError(null);
     try {
       await save();
@@ -38,6 +39,7 @@ const useLedgerSubmission = () => {
     } finally {
       busy.current = false;
       setIsSaving(false);
+      onSavingChange?.(false);
     }
   };
   return { isSaving, error, submit };
@@ -158,6 +160,7 @@ export const AccountModal = ({ accounts, account, hasEntries, onClose, onSave, o
 type EntryFormProps = {
   accounts: LedgerAccount[];
   onSaved: (accountId: string) => void;
+  onCancel: () => void;
 } & (
   | {
     entry?: undefined;
@@ -168,7 +171,7 @@ type EntryFormProps = {
   | {
     entry: LedgerEntry;
     onSaveEntry: (input: LedgerEntryFields) => Promise<void>;
-    onCancel: () => void;
+    onSavingChange: (isSaving: boolean) => void;
   }
 );
 
@@ -180,7 +183,7 @@ export const EntryForm = (props: EntryFormProps) => {
   const [type, setType] = useState<LedgerEntryFields['type'] | ''>(entry?.type ?? '');
   const [amount, setAmount] = useState(() => entry && account ? editableLedgerAmount(entry.amountMinor, account.currency) : '');
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
-  const { isSaving, error, submit } = useLedgerSubmission();
+  const { isSaving, error, submit } = useLedgerSubmission(props.entry ? props.onSavingChange : undefined);
   const isOpeningBalance = entry?.type === 'opening_balance';
   const amountMinor = account ? parseLedgerAmount(amount, account.currency, { allowSigned: isOpeningBalance }) : null;
   const hasInvalidAmount = Boolean(account && amount.trim() && !amountMinor);
@@ -214,11 +217,7 @@ export const EntryForm = (props: EntryFormProps) => {
     <>
       <form className="ledger-entry-form" onSubmit={handleSubmit}>
         <fieldset className="ledger-fields" disabled={isSaving}>
-          {entry ? (
-            <label>{t('ledger.account')}
-              <input className="ledger-field-control" value={account?.name ?? ''} readOnly />
-            </label>
-          ) : <LedgerDropdown
+          {!entry && <LedgerDropdown
             label={t('ledger.account')}
             value={account?.name ?? t('ledger.selectAccount')}
             isDisabled={isSaving}
@@ -268,17 +267,17 @@ export const EntryForm = (props: EntryFormProps) => {
           <label>{t('ledger.date')}
             <input className="ledger-field-control" name="date" type="date" defaultValue={entry?.date ?? localLedgerDate()} required />
           </label>
-          <label>{t('ledger.description')}
+          <label className="ledger-entry-description">{t('ledger.description')}
             <textarea className="ledger-field-control" name="description" defaultValue={entry?.description} rows={3} />
           </label>
-          {props.entry ? (
-            <div className="ledger-actions">
-              <button type="button" className="btn btn-outline" onClick={props.onCancel}>{t('common.cancel')}</button>
-              <button type="submit" className="btn btn-primary" disabled={!account || hasInvalidAmount}>{t('common.save')}</button>
-            </div>
-          ) : <button type="submit" className="btn btn-primary" disabled={!account || hasInvalidAmount}>{t('common.save')}</button>}
         </fieldset>
-        {error && <p role="alert">{error}</p>}
+        <div className="ledger-entry-footer">
+          {error && <p role="alert">{error}</p>}
+          <div className="ledger-actions">
+            <button type="button" className="btn btn-outline" disabled={isSaving} onClick={props.onCancel}>{t('common.cancel')}</button>
+            <button type="submit" className="btn btn-primary" disabled={isSaving || !account || hasInvalidAmount}>{t('common.save')}</button>
+          </div>
+        </div>
       </form>
       {!props.entry && isCreatingAccount && (
         <AccountModal accounts={accounts} onClose={() => setIsCreatingAccount(false)} onSave={props.onSaveAccount} onSaved={(id) => {

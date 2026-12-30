@@ -1,6 +1,6 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { useI18n } from '../../i18n';
+import { LedgerEntryActions } from './LedgerEntryActions';
 import { formatLedgerAmount, type LedgerEntry } from './ledgerModel';
 
 const ENTRY_FIELDS = [
@@ -45,16 +45,7 @@ export const LedgerEntryTable = ({ rows, onEdit, onDelete }: LedgerEntriesProps)
                 <td key={field} className={field === 'amount' ? row.amountClassName : undefined}>{row[field]}</td>
               ))}
               <td>
-                <div className="ledger-entry-actions">
-                  <button type="button" className="btn btn-outline"
-                    aria-label={t('ledger.editEntry')} title={t('ledger.editEntry')} onClick={() => onEdit(row.entry)}>
-                    <Icon name="ri-pencil-line" />
-                  </button>
-                  <button type="button" className="btn btn-outline ledger-delete-action"
-                    aria-label={t('ledger.deleteEntry')} title={t('ledger.deleteEntry')} onClick={() => onDelete(row.entry)}>
-                    <Icon name="ri-delete-bin-line" />
-                  </button>
-                </div>
+                <LedgerEntryActions onEdit={() => onEdit(row.entry)} onDelete={() => onDelete(row.entry)} />
               </td>
             </tr>
           ))}
@@ -78,101 +69,45 @@ const formatMobileEntryTitle = (entry: LedgerEntry, currency: string, locale: st
   return { date: `${day}/${month}/${year.slice(-2)}`, amount: `${amount} ${symbol}` };
 };
 
-const LedgerEntryRow = ({ row, currency, onEdit, onDelete }: {
+const LedgerEntryRow = ({ row, currency, onEdit }: {
   row: LedgerEntryRow;
   currency: string;
   onEdit: LedgerEntriesProps['onEdit'];
-  onDelete: LedgerEntriesProps['onDelete'];
 }) => {
   const { t, locale } = useI18n();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [shouldFlipMenu, setShouldFlipMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuId = useId();
   const title = formatMobileEntryTitle(row.entry, currency, locale);
 
-  useLayoutEffect(() => {
-    if (!isMenuOpen) return;
-    const rect = triggerRef.current?.getBoundingClientRect();
-    const menuHeight = menuRef.current?.querySelector<HTMLElement>('.dropdown-menu')?.offsetHeight ?? 0;
-    setShouldFlipMenu(Boolean(rect && window.innerHeight - rect.bottom < menuHeight && rect.top > menuHeight));
-  }, [isMenuOpen]);
-
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    const handleOutside = (event: PointerEvent | FocusEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setIsMenuOpen(false);
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      setIsMenuOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', handleOutside);
-    document.addEventListener('focusin', handleOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside);
-      document.removeEventListener('focusin', handleOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [isMenuOpen]);
-
   return (
-    <li id={`ledger-entry-${row.entry.id}`} tabIndex={-1} className="ledger-entry-block todo-item has-description">
-      <div className="todo-row">
+    <li className="ledger-entry-block todo-item has-description">
+      <button id={`ledger-entry-${row.entry.id}`} type="button" className="todo-row ledger-entry-button"
+        aria-label={`${t('ledger.editEntry')}: ${row.transaction}, ${title.amount}, ${title.date}${row.entry.description ? `, ${row.entry.description}` : ''}`}
+        onClick={() => onEdit(row.entry)}>
         <span className={`ledger-entry-flow${row.entry.type === 'money_given' ? ' ledger-entry-outflow' : ''}`}
           role="img" aria-label={row.transaction} title={row.transaction}>
           <Icon name={FLOW_ICONS[row.entry.type]} />
         </span>
-        <div className="todo-task-content ledger-entry-content">
+        <span className="todo-task-content ledger-entry-content">
           <span className="todo-task-content__title-ledger">
             <span className={row.entry.type === 'money_given' ? 'ledger-entry-outflow' : undefined}>
               {title.amount} •{' '}
             </span>
-            {/* {title.date} */}
             <span className="todo-task-content__description-ledger">{title.date}</span>
           </span>
           {row.entry.description?.trim() && (
             <span className="todo-task-content__description-ledger">{row.entry.description}</span>
           )}
-        </div>
-        <div ref={menuRef} className={`dropdown todo-menu${isMenuOpen ? ' open' : ''}${shouldFlipMenu ? ' flip-up' : ''}`}>
-          <button ref={triggerRef} type="button" className="icon-btn secondary-ledger"
-            aria-label={t('task.moreActions')} title={t('task.moreActions')}
-            aria-expanded={isMenuOpen} aria-controls={menuId}
-            onClick={() => setIsMenuOpen(!isMenuOpen)}>
-            <Icon name="ri-more-2-fill" />
-          </button>
-          {isMenuOpen && (
-            <div id={menuId} className="dropdown-menu todo-menu__dropdown">
-              <button type="button" className="ledger-entry-block__edit" onClick={() => {
-                setIsMenuOpen(false);
-                onEdit(row.entry);
-              }}>
-                <Icon name="ri-pencil-line" /> {t('ledger.editEntry')}
-              </button>
-              <button type="button" className="delete-action ledger-entry-block__delete" onClick={() => {
-                setIsMenuOpen(false);
-                onDelete(row.entry);
-              }}>
-                <Icon name="ri-delete-bin-line" /> {t('ledger.deleteEntry')}
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
+        </span>
+      </button>
     </li>
   );
 };
 
-export const LedgerEntryBlocks = ({ rows, currency, onEdit, onDelete }: LedgerEntriesProps & { currency: string }) => {
+export const LedgerEntryBlocks = ({ rows, currency, onEdit }: Omit<LedgerEntriesProps, 'onDelete'> & { currency: string }) => {
   const { t } = useI18n();
   return (
     <ol className="ledger-entry-list" aria-label={t('ledger.transactions')}>
       {rows.map((row) => (
-        <LedgerEntryRow key={row.entry.id} row={row} currency={currency} onEdit={onEdit} onDelete={onDelete} />
+        <LedgerEntryRow key={row.entry.id} row={row} currency={currency} onEdit={onEdit} />
       ))}
     </ol>
   );

@@ -17,6 +17,15 @@ Must review and verify these rules before generating, modifying, refactoring, or
   currency-specific precision and summarize each currency separately. Save edits
   to IndexedDB before attempting Drive sync, preserve pending changes when
   sync fails or conflicts, and keep search read-only.
+- **Ledger entry UI:** Reuse `EntryForm` for Add/Edit Entry with a shared
+  Cancel/Save footer and expanding mobile description field. Mobile rows are
+  native buttons opening Edit Entry; deletion stays in the edit heading and
+  requires confirmation. Cancelling an entry draft must not save that entry.
+- **Floating search:** Reuse `FloatingSearchButton` and
+  `useHideFloatingSearch(shouldHide)` under `FloatingSearchProvider` for
+  view-specific visibility. Add/Edit Entry hide it; effect cleanup restores
+  visibility without overriding other views' hide requests. Do not hide desktop
+  search or disable keyboard shortcuts merely to hide the floating button.
 - **Header:** Keep Ledger’s sync status distinct from Notes. On mobile,
   account actions, theme controls, public-page links, and the version belong in
   `MobileSyncAccount`; on desktop, public-page links stay in the header.

@@ -1,4 +1,4 @@
-# Public availability — 2026.53.5
+# Public availability — 2026.53.6
 
 ## Owner publication blockers
 
@@ -29,7 +29,7 @@ Source reviewed: `src/indexedDbStorage.ts`, `src/hooks/useDocument.ts`,
 `src/auth/googleAuth.ts`, `src/googleDriveSync.ts`,
 `src/sync/DriveSyncContext.tsx`, `src/components/SyncPanel.tsx`,
 `src/App.tsx`, `src/components/MobileSyncAccount.tsx`, `src/components/todo/`,
-and `src/features/ledger/`.
+`src/search/`, and `src/features/ledger/`.
 
 | Area | Existing implementation | Gap (not implemented in this task) |
 | --- | --- | --- |
@@ -45,18 +45,23 @@ before publication.
 
 ## Release validation
 
-- Checked the pending 2026.53.5 working tree on 30 December 2026:
+- Checked the pending 2026.53.6 working tree on 30 December 2026:
   `npm run lint` and `npm run build` passed, including TypeScript compilation.
 - `npm test` passed all 82 tests, including the Chromium Ledger production,
-  migration, deletion, and access-isolation flows. Browser assertions now
-  verify amount-first mobile titles and distinguish secondary dates from
-  optional descriptions. Each test reset clears the emulated viewport so a
-  failed mobile check cannot leave later tests in mobile view. No application
-  behavior was changed to fix the tests.
-- The package files already declare 2026.53.5. The staged release-version check
+  migration, deletion, and access-isolation flows. Updated browser checks cover
+  tappable/keyboard-accessible mobile entries, the account name in the edit
+  heading, heading deletion with draft-preserving cancellation, shared
+  Cancel/Save footers, and textarea expansion on a taller mobile viewport.
+  Add-entry cancellation returns to the originating account or home without
+  adding an entry. Floating search hides in both forms and returns after
+  cancellation or leaving Ledger while editing.
+- Local `main` and the recorded `origin/main` still point to `v2026.53.5`
+  (`1160fa9`); this release describes the staged changes, not additional
+  commits or branch merges.
+- The package files already declare 2026.53.6. The staged release-version check
   has not been run for this release; run it once the release files are staged.
   Manual checks below remain pending. No commit, release tag, or deployment
-  has been created for 2026.53.5.
+  has been created for 2026.53.6.
 
 ## Storage/security observations
 
@@ -109,6 +114,21 @@ before publication.
   for readability, truncation, and horizontal overflow. On desktop, verify
   first-level category borders follow both themes; on mobile, retain the
   left-border accent.
+- Check the borderless mobile entry backgrounds and rounded corners in both
+  themes. Tap a row or activate it with Enter/Space to open Edit Entry without
+  an options menu. Verify **Edit Entry • Account name**, long account names,
+  and the heading's right-aligned Delete Entry action. Cancel deletion without
+  losing the draft; confirm deletion and verify return to the account details.
+- In Add and Edit Entry, verify smaller non-button text, a description textarea
+  filling the available height, and bottom-aligned Cancel/Save buttons on mobile.
+  Repeat with validation/save errors, the account picker open, a short screen,
+  device rotation, and the software keyboard open; check input-focus zoom and
+  safe-area spacing on actual iOS/Android devices. Check centered desktop forms
+  with a 500px maximum width.
+- Verify floating search is absent in both entry forms and restored on exit,
+  including switching to Notes. Check desktop search and keyboard shortcuts
+  still work. Cancel Add Entry from an account and from home, verifying the
+  correct return destination and no saved entry.
 - Verify modal text follows the current app language/theme, internal public links,
   Escape (including when focus is inside the document), Tab focus containment,
   outside-click dismissal and focus restoration to the header or account trigger.

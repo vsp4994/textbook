@@ -33,6 +33,7 @@ import { SyncPanel } from './components/SyncPanel';
 import { ListSidebar } from './components/ListSidebar';
 import { PublicInformationModal, type PublicPage } from './components/PublicInformationModal';
 import type { SearchNavigationTarget, SearchResult } from './search';
+import { FloatingSearchProvider } from './search/FloatingSearchContext';
 import { createImportedList } from './importTextbookJson';
 import { buildLinkDestinationSections } from './utils/linkDestinations';
 import type { LinkDestinationNode } from './utils/linkDestinations';
@@ -1460,7 +1461,9 @@ export default function App() {
   return (
     <I18nProvider>
       <DriveSyncProvider document={document}>
-        <AppContent document={document} />
+        <FloatingSearchProvider>
+          <AppContent document={document} />
+        </FloatingSearchProvider>
       </DriveSyncProvider>
     </I18nProvider>
   );

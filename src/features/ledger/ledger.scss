@@ -12,6 +12,10 @@ $radius: 6px;
 $field-radius: 8px;
 $field-height: 44px;
 $heading-action-size: 30px;
+$entry-label-size: 0.8rem;
+$entry-control-size: 0.875rem;
+$entry-radius: 10px;
+$entry-background: color-mix(in srgb, var(--foreground) 3%, var(--background));
 
 @mixin visually-hidden {
     position: absolute;
@@ -67,6 +71,12 @@ $heading-action-size: 30px;
     p {
         margin: 0;
         text-align: left;
+    }
+
+    h4 small {
+        font-size: 0.8em;
+        font-weight: 400;
+        color: $muted;
     }
 }
 
@@ -197,7 +207,80 @@ $heading-action-size: 30px;
 }
 
 .ledger-entry-form {
+    width: 100%;
     max-width: 500px;
+    margin-inline: auto;
+}
+
+.ledger-entry-footer {
+    display: grid;
+    gap: $space;
+    padding-block: $space;
+    background: $background;
+}
+
+@media (max-width: 600px) {
+    .ledger--entry-form,
+    .ledger--entry-form .ledger-view {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .ledger--entry-form .ledger-heading h4 {
+        font-size: 1rem;
+    }
+
+    .ledger-entry-form {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: $space;
+        width: 100%;
+        max-width: none;
+
+        .ledger-fields {
+            // Keep native disabled behavior without the fieldset's anonymous layout box.
+            display: contents;
+        }
+
+        .ledger-fields > label {
+            font-size: $entry-label-size;
+        }
+
+        .ledger-field-control,
+        .ledger-hint,
+        [role='alert'] {
+            font-size: $entry-control-size;
+        }
+
+        .ledger-entry-description {
+            display: flex;
+            flex: 1;
+            flex-direction: column;
+        }
+
+        textarea {
+            flex: 1;
+            min-height: 6 * $space;
+            resize: none;
+        }
+
+        .ledger-entry-footer {
+            position: sticky;
+            bottom: 0;
+            padding-bottom: max($space, env(safe-area-inset-bottom));
+        }
+
+        .ledger-actions {
+            flex-wrap: nowrap;
+
+            .btn {
+                flex: 1;
+            }
+        }
+    }
 }
 
 .ledger-hint {
@@ -402,11 +485,29 @@ $heading-action-size: 30px;
 .ledger-entry-list {
     display: grid;
     list-style: none;
-    gap: $space;
+    gap: $space - 6px;
 }
 
 .ledger-entry-block {
     min-width: 0;
+}
+
+.ledger-entry-button {
+    width: 100%;
+    min-height: $field-height;
+    padding: 6px;
+    border: 0;
+    border-radius: $entry-radius;
+    background: $entry-background;
+    color: $foreground;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover,
+    &:active {
+        background: $surface;
+    }
 }
 
 .ledger-entry-flow {
@@ -422,7 +523,7 @@ $heading-action-size: 30px;
 }
 
 .ledger-entry-content.todo-task-content {
-    cursor: default;
+    cursor: inherit;
 
     &:hover {
         background: transparent;

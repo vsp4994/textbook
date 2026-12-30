@@ -3,8 +3,10 @@ import { Icon } from '../../components/Icon';
 import { Toast } from '../../components/Toast';
 import { useMediaQuery, WEB_VIEW_QUERY } from '../../hooks/useMediaQuery';
 import { useI18n } from '../../i18n';
+import { useHideFloatingSearch } from '../../search/FloatingSearchContext';
 import { LedgerEntryBlocks, LedgerEntryTable } from './LedgerEntries';
 import { LedgerDeleteModal } from './LedgerDeleteModal';
+import { LedgerEntryActions } from './LedgerEntryActions';
 import { AccountModal, EntryForm } from './LedgerForms';
 import type { LedgerAccess } from './ledgerAccess';
 import { accountStatusLabel, entryTypeLabel } from './ledgerLabels';
@@ -115,6 +117,8 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
   const syncStatus = state.kind === 'ready' ? state.sync : state.kind;
   useEffect(() => { onSyncStatusChange(syncStatus); }, [syncStatus, onSyncStatusChange]);
   const [page, setPage] = useState<LedgerPage>({ kind: 'home' });
+  const isEntryFormOpen = page.kind === 'add' || page.kind === 'edit';
+  useHideFloatingSearch(isEntryFormOpen);
   const [previousSearchTarget, setPreviousSearchTarget] = useState<LedgerSearchTarget | null>(null);
   if (searchTarget !== previousSearchTarget) {
     setPreviousSearchTarget(searchTarget);
@@ -123,6 +127,7 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
   const [editingAccount, setEditingAccount] = useState<LedgerAccount | null>(null);
   const [deletion, setDeletion] = useState<LedgerDeletion | null>(null);
+  const [isEntrySaving, setIsEntrySaving] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const revealedSearchToken = useRef<number | null>(null);
@@ -144,6 +149,9 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
   const currentAccount = page.kind === 'details'
     ? summaries.find(({ account }) => account.id === page.accountId)
     : undefined;
+  const editingAccountName = page.kind === 'edit'
+    ? document?.accounts.find(({ id }) => id === page.entry.accountId)?.name
+    : undefined;
   const getTitle = () => {
     if (page.kind === 'home') return t('ledger.title');
     if (page.kind === 'add') return t('ledger.addEntry');
@@ -160,7 +168,7 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
   };
 
   return (
-    <div className="ledger">
+    <div className={`ledger${isEntryFormOpen ? ' ledger--entry-form' : ''}`}>
       <main className="ledger-view">
         <div className="ledger-heading">
           <div className="ledger-heading__title">
@@ -172,7 +180,9 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
               </button>
             )}
             <div>
-              <h4 ref={heading} tabIndex={-1}>{getTitle()}</h4>
+              <h4 ref={heading} tabIndex={-1}>
+                {getTitle()}{editingAccountName && <> • <small>{editingAccountName}</small></>}
+              </h4>
               {currentAccount && (
                 <small>
                   {accountStatusLabel(t, currentAccount.status)}
@@ -181,6 +191,10 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
               )}
             </div>
           </div>
+          {document && page.kind === 'edit' && (
+            <LedgerEntryActions isDisabled={isEntrySaving}
+              onDelete={() => setDeletion({ kind: 'entry', entry: page.entry })} />
+          )}
           {document && (page.kind === 'home' || currentAccount) && (
             <div className="ledger-actions">
               <button type="button" className="btn btn-primary ledger-heading-action"
@@ -271,6 +285,7 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
         )}
         {document && page.kind === 'add' && (
           <EntryForm accounts={document.accounts} initialAccountId={page.accountId} onSaveAccount={createAccount}
+            onCancel={() => setPage(page.accountId ? { kind: 'details', accountId: page.accountId } : { kind: 'home' })}
             onSaveEntry={saveEntry} onSaved={(accountId) => {
               const account = document.accounts.find(({ id }) => id === accountId);
               if (account) setToast({ id: Date.now(), message: t('ledger.entryAdded', { account: account.name }) });
@@ -280,6 +295,7 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
         {document && page.kind === 'edit' && (
           <EntryForm accounts={document.accounts} entry={page.entry}
             onSaveEntry={(input) => editEntry(page.entry, input)}
+            onSavingChange={setIsEntrySaving}
             onCancel={() => setPage({ kind: 'details', accountId: page.entry.accountId })}
             onSaved={(accountId) => setPage((current) => current === page ? { kind: 'details', accountId } : current)} />
         )}
@@ -303,6 +319,10 @@ export const LedgerScope = ({ access, onClose, searchTarget, onSyncStatusChange 
             onConfirm={async () => {
               await deleteItem(deletion);
               if (deletion.kind === 'account') setPage({ kind: 'home' });
+              if (deletion.kind === 'entry') {
+                setPage((current) => current.kind === 'edit' && current.entry.id === deletion.entry.id
+                  ? { kind: 'details', accountId: deletion.entry.accountId } : current);
+              }
               setToast({ id: Date.now(), message: t(deletion.kind === 'account' ? 'ledger.accountDeleted' : 'ledger.entryDeleted') });
             }}
           />
