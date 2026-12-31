@@ -17,10 +17,19 @@ Must review and verify these rules before generating, modifying, refactoring, or
   currency-specific precision and summarize each currency separately. Save edits
   to IndexedDB before attempting Drive sync, preserve pending changes when
   sync fails or conflicts, and keep search read-only.
-- **Ledger entry UI:** Reuse `EntryForm` for Add/Edit Entry with a shared
-  Cancel/Save footer and expanding mobile description field. Mobile rows are
-  native buttons opening Edit Entry; deletion stays in the edit heading and
-  requires confirmation. Cancelling an entry draft must not save that entry.
+- **Ledger entry UI:** Keep `AddEntryModal` and `EditEntryModal` separate from
+  page state in `LedgerScope`; reuse `EntryModal` and `EntryForm` for layout
+  and submission. Opening/closing must leave the originating page mounted and
+  unchanged. Home-origin Add offers account selection/creation and navigates to
+  the selected account only after saving; account-origin Add fixes the account
+  and hides selection. Mobile rows are native buttons opening Edit Entry.
+- **Entry modal safety:** Keep Delete beside Close at Edit's top-right and reuse
+  the native `LedgerDeleteModal` confirmation above it. Entry dialogs are an
+  explicit-only exception to rule 141: only Close/Cancel may discard a draft;
+  block backdrop/Escape/native cancellation and dismissal during saving.
+  Preserve failed-save drafts, duplicate-submission guards, focus containment/
+  restoration, background scroll locking, safe areas, and internal scrolling
+  with accessible header/footer. Opening/closing must not persist or sync.
 - **Floating search:** Reuse `FloatingSearchButton` and
   `useHideFloatingSearch(shouldHide)` under `FloatingSearchProvider` for
   view-specific visibility. Add/Edit Entry hide it; effect cleanup restores

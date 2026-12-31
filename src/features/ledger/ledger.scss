@@ -72,12 +72,6 @@ $entry-background: color-mix(in srgb, var(--foreground) 3%, var(--background));
         margin: 0;
         text-align: left;
     }
-
-    h4 small {
-        font-size: 0.8em;
-        font-weight: 400;
-        color: $muted;
-    }
 }
 
 .ledger-heading__title {
@@ -201,85 +195,164 @@ $entry-background: color-mix(in srgb, var(--foreground) 3%, var(--background));
 }
 
 .ledger :focus-visible,
-.ledger-dialog :focus-visible {
+.ledger-dialog :focus-visible,
+.ledger-entry-modal :focus-visible {
     outline: 2px solid $focus;
     outline-offset: 2px;
 }
 
-.ledger-entry-form {
+.ledger-entry-modal {
+    --entry-margin-top: max(#{$space}, env(safe-area-inset-top));
+    --entry-margin-bottom: max(#{$space}, env(safe-area-inset-bottom));
+    position: fixed;
+    inset: auto;
+    top: calc(var(--entry-viewport-top, 0px) + var(--entry-margin-top));
+    left: max($space, env(safe-area-inset-left));
+    right: max($space, env(safe-area-inset-right));
+    width: auto;
+    height: calc(var(--entry-viewport-height, 100dvh) - var(--entry-margin-top) - var(--entry-margin-bottom));
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: $space;
+    border: 1px solid $border;
+    border-radius: $field-radius;
+    background: $background;
+    color: $foreground;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+
+    &::backdrop {
+        background: rgb(0 0 0 / 55%);
+    }
+}
+
+.ledger-entry-modal__content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    gap: $space;
+}
+
+.ledger-delete-dialog {
+    position: fixed;
+    inset: 0;
     width: 100%;
-    max-width: 500px;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: $foreground;
+}
+
+.ledger-entry-modal__header,
+.ledger-entry-modal__actions {
+    display: flex;
+    align-items: center;
+    gap: $space;
+}
+
+.ledger-entry-modal__header {
+    flex-shrink: 0;
+    justify-content: space-between;
+
+    h3 {
+        min-width: 0;
+        margin: 0;
+        font-size: 1rem;
+    }
+
+    small {
+        font-size: 0.8em;
+        font-weight: 400;
+        color: $muted;
+    }
+}
+
+.ledger-entry-modal__actions {
+    flex-shrink: 0;
+}
+
+.btn.ledger-entry-modal__close {
+    width: $heading-action-size;
+    height: $heading-action-size;
+    padding: 0;
+}
+
+.ledger-entry-form {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: $space;
+    width: min(100%, 960px);
+    min-height: 0;
     margin-inline: auto;
+
+    .ledger-fields {
+        // Keep native disabled behavior without the fieldset's anonymous layout box.
+        display: contents;
+    }
+
+    .ledger-fields > label {
+        flex-shrink: 0;
+        font-size: $entry-label-size;
+    }
+
+    .ledger-field-control,
+    .ledger-hint,
+    [role='alert'] {
+        font-size: $entry-control-size;
+    }
+
+    .ledger-entry-description {
+        display: flex;
+        flex: 1 0 auto;
+        flex-direction: column;
+    }
+
+    textarea {
+        flex: 1;
+        min-height: 8 * $space;
+        resize: none;
+    }
+
+    .ledger-actions {
+        flex-wrap: nowrap;
+
+        .btn {
+            flex: 1;
+        }
+    }
+}
+
+.ledger-entry-form__fields {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: $space;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 3px;
+
+    .ledger-dropdown {
+        flex-shrink: 0;
+    }
 }
 
 .ledger-entry-footer {
     display: grid;
+    flex-shrink: 0;
     gap: $space;
-    padding-block: $space;
     background: $background;
-}
 
-@media (max-width: 600px) {
-    .ledger--entry-form,
-    .ledger--entry-form .ledger-view {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        min-width: 0;
-    }
-
-    .ledger--entry-form .ledger-heading h4 {
-        font-size: 1rem;
-    }
-
-    .ledger-entry-form {
-        display: flex;
-        flex: 1;
-        flex-direction: column;
-        gap: $space;
-        width: 100%;
-        max-width: none;
-
-        .ledger-fields {
-            // Keep native disabled behavior without the fieldset's anonymous layout box.
-            display: contents;
-        }
-
-        .ledger-fields > label {
-            font-size: $entry-label-size;
-        }
-
-        .ledger-field-control,
-        .ledger-hint,
-        [role='alert'] {
-            font-size: $entry-control-size;
-        }
-
-        .ledger-entry-description {
-            display: flex;
-            flex: 1;
-            flex-direction: column;
-        }
-
-        textarea {
-            flex: 1;
-            min-height: 6 * $space;
-            resize: none;
-        }
-
-        .ledger-entry-footer {
-            position: sticky;
-            bottom: 0;
-            padding-bottom: max($space, env(safe-area-inset-bottom));
-        }
-
-        .ledger-actions {
-            flex-wrap: nowrap;
-
-            .btn {
-                flex: 1;
-            }
-        }
+    [role='alert'] {
+        max-height: 20dvh;
+        overflow-y: auto;
     }
 }
 

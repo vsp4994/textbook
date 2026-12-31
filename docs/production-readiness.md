@@ -1,4 +1,4 @@
-# Public availability — 2026.53.6
+# Public availability — 2026.53.7
 
 ## Owner publication blockers
 
@@ -45,23 +45,30 @@ before publication.
 
 ## Release validation
 
-- Checked the pending 2026.53.6 working tree on 30 December 2026:
+- Checked the pending 2026.53.7 working tree on 31 December 2026:
   `npm run lint` and `npm run build` passed, including TypeScript compilation.
-- `npm test` passed all 82 tests, including the Chromium Ledger production,
-  migration, deletion, and access-isolation flows. Updated browser checks cover
-  tappable/keyboard-accessible mobile entries, the account name in the edit
-  heading, heading deletion with draft-preserving cancellation, shared
-  Cancel/Save footers, and textarea expansion on a taller mobile viewport.
-  Add-entry cancellation returns to the originating account or home without
-  adding an entry. Floating search hides in both forms and returns after
-  cancellation or leaving Ledger while editing.
-- Local `main` and the recorded `origin/main` still point to `v2026.53.5`
-  (`1160fa9`); this release describes the staged changes, not additional
+- `npm test` passed all 84 tests, including Chromium desktop/mobile modal-context
+  matrices and existing Ledger production, migration, deletion, search, and
+  access-isolation flows. Checks cover account-selector visibility, unchanged
+  underlying pages, Close/Cancel, blocked Escape/backdrop/native cancellation,
+  focus trapping/restoration, nested account creation and deletion, validation,
+  draft-preserving storage failures, duplicate submissions, and blocked
+  dismissal while saves/deletions are pending.
+- Browser checks also cover signed opening-balance controls, empty states,
+  expanding/long descriptions, and scrolling fields with accessible header/footer
+  in an emulated short viewport. Opening/closing entry dialogs produces no
+  Notes/Ledger writes or sync requests. Drive-failure tests preserve the
+  offline-first behavior: locally saved changes remain pending until retry.
+- Native cancellation is exercised using cancel events and `requestClose`
+  where available, not a physical Android Back gesture. Real-device keyboard,
+  notch/navigation-bar, input-focus zoom, and installed-PWA checks remain pending.
+- Local `main` and the recorded `origin/main` still point to `v2026.53.6`
+  (`3a95ad1`); this release describes the staged changes, not additional
   commits or branch merges.
-- The package files already declare 2026.53.6. The staged release-version check
+- The package files already declare 2026.53.7. The staged release-version check
   has not been run for this release; run it once the release files are staged.
   Manual checks below remain pending. No commit, release tag, or deployment
-  has been created for 2026.53.6.
+  has been created for 2026.53.7.
 
 ## Storage/security observations
 
@@ -101,7 +108,8 @@ before publication.
   check the avatar, sync actions, theme switch, and version in both scopes.
 - Check solid category headers and icon buttons in both themes without glass
   effects, including nested sticky headers while scrolling on mobile. Check
-  the smaller task/Ledger descriptions for readability and truncation.
+  the smaller task/Ledger descriptions for readability and truncation, and the
+  thicker colored category left borders.
 - Switch a task-description dialog between preview and edit with empty, short,
   and long content. Verify its height stays at 90% of the viewport, the editor
   fills the content area, and scrolling keeps the header/actions accessible.
@@ -117,19 +125,30 @@ before publication.
 - Check the borderless mobile entry backgrounds and rounded corners in both
   themes. Tap a row or activate it with Enter/Space to open Edit Entry without
   an options menu. Verify **Edit Entry • Account name**, long account names,
-  and the heading's right-aligned Delete Entry action. Cancel deletion without
-  losing the draft; confirm deletion and verify return to the account details.
-- In Add and Edit Entry, verify smaller non-button text, a description textarea
-  filling the available height, and bottom-aligned Cancel/Save buttons on mobile.
+  and Delete/Close icons side by side at the dialog's top-right. Cancel deletion
+  without losing the draft; confirm deletion and verify the same underlying
+  account updates, including focus recovery when the edited row disappears.
+- Open Add Entry from home and from an account on desktop and mobile. Home
+  must show account selection/creation; account details must hide the selector
+  and save to that account. Close/Cancel must leave the underlying page unchanged.
+  Saving from home must open the selected account. Creating an account inside
+  Add Entry must keep the entry draft and return focus to the entry dialog.
+- In both near-full-screen entry dialogs, verify margins on every side, smaller
+  non-button text, a description textarea filling the available height,
+  internal field scrolling, and visible header/Cancel/Save controls.
   Repeat with validation/save errors, the account picker open, a short screen,
   device rotation, and the software keyboard open; check input-focus zoom and
-  safe-area spacing on actual iOS/Android devices. Check centered desktop forms
-  with a 500px maximum width.
-- Verify floating search is absent in both entry forms and restored on exit,
-  including switching to Notes. Check desktop search and keyboard shortcuts
-  still work. Cancel Add Entry from an account and from home, verifying the
-  correct return destination and no saved entry.
-- Verify modal text follows the current app language/theme, internal public links,
+  safe-area spacing on actual iOS/Android devices, including installed PWAs.
+- Verify entry dialogs have no Back button and cannot be dismissed by backdrop
+  clicks, Escape, or physical Android Back/system gestures. Only Close/Cancel
+  may discard a draft. Neither may dismiss during saving; confirm repeated Save
+  cannot create duplicate entries. Check initial focus, forward/reverse Tab
+  containment, blocked background interaction/scrolling, and focus restoration
+  after closing or cancelling nested deletion.
+- Verify floating search is absent in both entry dialogs and restored on exit.
+  Check desktop search, keyboard shortcuts, and switching to Notes after closing.
+- For the public-information modal, verify text follows the current app
+  language/theme, internal public links,
   Escape (including when focus is inside the document), Tab focus containment,
   outside-click dismissal and focus restoration to the header or account trigger.
 - Verify a previously installed service worker updates the pages/styles after the

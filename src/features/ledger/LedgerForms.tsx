@@ -157,33 +157,42 @@ export const AccountModal = ({ accounts, account, hasEntries, onClose, onSave, o
   );
 };
 
-type EntryFormProps = {
+export type AddEntryContext = { kind: 'home' } | { kind: 'account'; accountId: string };
+
+interface EntryFormInput {
   accounts: LedgerAccount[];
   onSaved: (accountId: string) => void;
+}
+
+export interface AddEntryFormInput extends EntryFormInput {
+  entry?: undefined;
+  context: AddEntryContext;
+  onSaveAccount: AccountModalProps['onSave'];
+  onSaveEntry: (input: LedgerEntryInput) => Promise<void>;
+}
+
+export interface EditEntryFormInput extends EntryFormInput {
+  entry: LedgerEntry;
+  onSaveEntry: (input: LedgerEntryFields) => Promise<void>;
+}
+
+type EntryFormProps = (AddEntryFormInput | EditEntryFormInput) & {
   onCancel: () => void;
-} & (
-  | {
-    entry?: undefined;
-    initialAccountId: string;
-    onSaveAccount: AccountModalProps['onSave'];
-    onSaveEntry: (input: LedgerEntryInput) => Promise<void>;
-  }
-  | {
-    entry: LedgerEntry;
-    onSaveEntry: (input: LedgerEntryFields) => Promise<void>;
-    onSavingChange: (isSaving: boolean) => void;
-  }
-);
+  onSavingChange: (isSaving: boolean) => void;
+};
 
 export const EntryForm = (props: EntryFormProps) => {
   const { accounts, entry, onSaved } = props;
   const { t } = useI18n();
-  const [accountId, setAccountId] = useState(entry ? entry.accountId : props.initialAccountId);
+  const [accountId, setAccountId] = useState(() => {
+    if (props.entry) return props.entry.accountId;
+    return props.context.kind === 'account' ? props.context.accountId : '';
+  });
   const account = accounts.find(({ id }) => id === accountId);
   const [type, setType] = useState<LedgerEntryFields['type'] | ''>(entry?.type ?? '');
   const [amount, setAmount] = useState(() => entry && account ? editableLedgerAmount(entry.amountMinor, account.currency) : '');
   const [isCreatingAccount, setIsCreatingAccount] = useState(false);
-  const { isSaving, error, submit } = useLedgerSubmission(props.entry ? props.onSavingChange : undefined);
+  const { isSaving, error, submit } = useLedgerSubmission(props.onSavingChange);
   const isOpeningBalance = entry?.type === 'opening_balance';
   const amountMinor = account ? parseLedgerAmount(amount, account.currency, { allowSigned: isOpeningBalance }) : null;
   const hasInvalidAmount = Boolean(account && amount.trim() && !amountMinor);
@@ -216,61 +225,63 @@ export const EntryForm = (props: EntryFormProps) => {
   return (
     <>
       <form className="ledger-entry-form" onSubmit={handleSubmit}>
-        <fieldset className="ledger-fields" disabled={isSaving}>
-          {!entry && <LedgerDropdown
-            label={t('ledger.account')}
-            value={account?.name ?? t('ledger.selectAccount')}
-            isDisabled={isSaving}
-            className="ledger-account-picker"
-          >
-            <ul className="move-destination-list ledger-dropdown__options">
-              {accounts.map(({ id, name, currency }) => (
-                <li key={id}>
-                  <button type="button" className={`move-destination${id === accountId ? ' is-selected' : ''}`}
-                    aria-current={id === accountId ? 'true' : undefined} onClick={() => setAccountId(id)}>
-                    {name} · {currency}
-                  </button>
-                </li>
-              ))}
-              <li><button type="button" className="move-destination ledger-dropdown__add"
-                onClick={() => setIsCreatingAccount(true)}>+ {t('ledger.createAccount')}</button></li>
-            </ul>
-          </LedgerDropdown>}
-          <label>
-            {t('ledger.transaction')}
-            <span className="ledger-select">
-              <select className="ledger-field-control" name="type" value={type}
-                disabled={!account || isOpeningBalance} required onChange={(event) => {
-                const next = event.target.value;
-                setType(isNewLedgerEntryType(next) ? next : '');
-              }}>
-                {isOpeningBalance ? (
-                  <option value="opening_balance">{t('ledger.openingBalance')}</option>
-                ) : (
-                  <>
-                    <option value="">{t('ledger.selectTransaction')}</option>
-                    <option value="money_given">{entryTypeLabel(t, 'money_given')}</option>
-                    <option value="money_received">{entryTypeLabel(t, 'money_received')}</option>
-                  </>
-                )}
-              </select>
-            </span>
-          </label>
-          <label>
-            {t('ledger.amount')}{account && ` (${account.currency})`}
-            <input className="ledger-field-control" name="amount" inputMode={isOpeningBalance ? 'text' : 'decimal'} value={amount} required
-              aria-invalid={hasInvalidAmount || undefined}
-              aria-describedby={amountHint ? amountHintId : undefined}
-              onChange={(event) => setAmount(event.target.value)} />
-          </label>
-          {amountHint && <p id={amountHintId} className="ledger-hint">{amountHint}</p>}
-          <label>{t('ledger.date')}
-            <input className="ledger-field-control" name="date" type="date" defaultValue={entry?.date ?? localLedgerDate()} required />
-          </label>
-          <label className="ledger-entry-description">{t('ledger.description')}
-            <textarea className="ledger-field-control" name="description" defaultValue={entry?.description} rows={3} />
-          </label>
-        </fieldset>
+        <div className="ledger-entry-form__fields">
+          <fieldset className="ledger-fields" disabled={isSaving}>
+            {!entry && props.context.kind === 'home' && <LedgerDropdown
+              label={t('ledger.account')}
+              value={account?.name ?? t('ledger.selectAccount')}
+              isDisabled={isSaving}
+              className="ledger-account-picker"
+            >
+              <ul className="move-destination-list ledger-dropdown__options">
+                {accounts.map(({ id, name, currency }) => (
+                  <li key={id}>
+                    <button type="button" className={`move-destination${id === accountId ? ' is-selected' : ''}`}
+                      aria-current={id === accountId ? 'true' : undefined} onClick={() => setAccountId(id)}>
+                      {name} · {currency}
+                    </button>
+                  </li>
+                ))}
+                <li><button type="button" className="move-destination ledger-dropdown__add"
+                  onClick={() => setIsCreatingAccount(true)}>+ {t('ledger.createAccount')}</button></li>
+              </ul>
+            </LedgerDropdown>}
+            <label>
+              {t('ledger.transaction')}
+              <span className="ledger-select">
+                <select className="ledger-field-control" name="type" value={type}
+                  disabled={!account || isOpeningBalance} required onChange={(event) => {
+                  const next = event.target.value;
+                  setType(isNewLedgerEntryType(next) ? next : '');
+                }}>
+                  {isOpeningBalance ? (
+                    <option value="opening_balance">{t('ledger.openingBalance')}</option>
+                  ) : (
+                    <>
+                      <option value="">{t('ledger.selectTransaction')}</option>
+                      <option value="money_given">{entryTypeLabel(t, 'money_given')}</option>
+                      <option value="money_received">{entryTypeLabel(t, 'money_received')}</option>
+                    </>
+                  )}
+                </select>
+              </span>
+            </label>
+            <label>
+              {t('ledger.amount')}{account && ` (${account.currency})`}
+              <input className="ledger-field-control" name="amount" inputMode={isOpeningBalance ? 'text' : 'decimal'} value={amount} required
+                aria-invalid={hasInvalidAmount || undefined}
+                aria-describedby={amountHint ? amountHintId : undefined}
+                onChange={(event) => setAmount(event.target.value)} />
+            </label>
+            {amountHint && <p id={amountHintId} className="ledger-hint">{amountHint}</p>}
+            <label>{t('ledger.date')}
+              <input className="ledger-field-control" name="date" type="date" defaultValue={entry?.date ?? localLedgerDate()} required />
+            </label>
+            <label className="ledger-entry-description">{t('ledger.description')}
+              <textarea className="ledger-field-control" name="description" defaultValue={entry?.description} rows={3} />
+            </label>
+          </fieldset>
+        </div>
         <div className="ledger-entry-footer">
           {error && <p role="alert">{error}</p>}
           <div className="ledger-actions">

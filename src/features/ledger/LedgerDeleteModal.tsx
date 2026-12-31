@@ -13,7 +13,7 @@ interface LedgerDeleteModalProps {
 export const LedgerDeleteModal = ({ title, message, onClose, onConfirm }: LedgerDeleteModalProps) => {
   const { t } = useI18n();
   const messageId = useId();
-  const dialog = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const confirm = useRef<HTMLButtonElement>(null);
   const isPending = useRef(false);
@@ -21,9 +21,13 @@ export const LedgerDeleteModal = ({ title, message, onClose, onConfirm }: Ledger
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const element = dialog.current;
     const previousFocus = document.activeElement;
+    // A native child dialog stays above an entry dialog and makes it inert.
+    element?.showModal();
     cancel.current?.focus();
     return () => {
+      element?.close();
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
   }, []);
@@ -48,14 +52,19 @@ export const LedgerDeleteModal = ({ title, message, onClose, onConfirm }: Ledger
   const submit = () => { void confirmDeletion(); };
 
   return (
-    <div
+    <dialog
       ref={dialog}
+      className="ledger-delete-dialog"
       role="alertdialog"
       aria-modal="true"
       aria-label={title}
       aria-describedby={messageId}
       aria-busy={isDeleting}
       tabIndex={-1}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -83,6 +92,6 @@ export const LedgerDeleteModal = ({ title, message, onClose, onConfirm }: Ledger
         <p id={messageId}>{message}</p>
         {error && <p role="alert">{error}</p>}
       </Modal>
-    </div>
+    </dialog>
   );
 };

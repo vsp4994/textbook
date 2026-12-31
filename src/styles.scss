@@ -896,7 +896,7 @@ body {
     overflow: visible;
 
     &.depth-1 {
-        border-left: 1px solid #bd6b00;
+        border-left: 2px solid #bd6b00;
 
         @media (min-width: 601px) {
             border: 1px solid $border-color;
@@ -904,11 +904,11 @@ body {
     }
 
     &.depth-2 {
-        border-left: 1px solid #9d52a7;
+        border-left: 2px solid #9d52a7;
     }
 
     &.depth-3 {
-        border-left: 1px solid #16a34a;
+        border-left: 2px solid #16a34a;
     }
 
     // Raise the header's stacking context so its menu can cover adjacent task rows.

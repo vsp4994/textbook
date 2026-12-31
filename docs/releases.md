@@ -7,7 +7,7 @@ change those for a release.
 
 ## Calendar versioning
 
-The current application version is **2026.53.6**, using **YYYY.WW.REVISION**:
+The current application version is **2026.53.7**, using **YYYY.WW.REVISION**:
 calendar year, ISO week number, and an incrementing release revision within that
 week. This is calendar versioning, not semantic major/minor/patch versioning.
 Use unpadded numeric segments in package versions (for example `2027.3.1`).
@@ -33,6 +33,49 @@ not deploy.
    verify domain/branding requirements and production publishing status in Google.
 6. Complete the owner-input checklist in [production-readiness.md](production-readiness.md)
    before submitting the public pages for OAuth review.
+
+## Release 2026.53.7
+
+Prepared on 31 December 2026. Changes since `v2026.53.6` (`3a95ad1`):
+the staged changes on `main`. At preparation, local `main` and the recorded
+`origin/main` still point to that release tag; there are no subsequent commits
+or branch merges to attribute to this release.
+
+- Replace Ledger Add/Edit Entry pages with separate `AddEntryModal` and
+  `EditEntryModal` components, sharing `EntryModal` and the existing `EntryForm`.
+  Opening or closing a dialog keeps its originating home/account page mounted
+  and does not navigate away.
+- From Ledger home, Add Entry offers account selection and the existing account
+  creation flow; saving opens the selected account's details. From account
+  details, the same Add modal fixes the account and hides the selector; saving
+  or cancelling leaves the user on that account.
+- Remove Back from entry dialogs. Keep Cancel/Save at the bottom, Close at the
+  top-right, and Delete beside Close in Edit. Use the existing deletion
+  confirmation with a native child-dialog wrapper so it sits above Edit,
+  blocks interaction beneath it, and restores focus on cancellation.
+  Successful deletion closes Edit and updates the underlying account.
+- Use near-full-screen dialogs on desktop and mobile, safe-area margins,
+  expanding descriptions, and internally scrolling fields. Track the visual
+  viewport for keyboard/resize changes, lock background scrolling, and manage
+  initial focus, focus containment, and restoration.
+- Allow unsaved entry dismissal only through Close or Cancel, blocking Escape,
+  backdrop dismissal, and native cancellation requests. Disable dismissal and
+  duplicate submissions during saving; keep form values on validation/storage
+  failure. Retain floating-search hiding while an entry dialog is open.
+- Increase colored category left borders from 1px to 2px; retain the themed
+  1px first-level desktop border.
+- Preserve Ledger validation, opening balances, currency handling, offline-first
+  persistence, isolated Drive sync, account authorization, and search. No new
+  dependencies, data migrations, or document/schema-version changes.
+
+Lint, production build, and all 84 automated tests pass. The Chromium suite now
+includes desktop/mobile modal-context matrices covering explicit dismissal,
+focus, nested dialogs, pending/duplicate saves, storage failures, offline sync
+retry, empty states, opening balances, long descriptions, and short viewports.
+Opening/closing checks verify no Notes/Ledger writes or sync requests.
+Physical Android Back gestures, software keyboards, and device safe areas
+still require the manual checks in [production-readiness.md](production-readiness.md).
+Run staged release-version validation after staging the release documentation.
 
 ## Release 2026.53.6
 
@@ -262,7 +305,7 @@ that it matches `package.json`. Local hooks can be bypassed with Git's
 2. Update both package files without creating a commit or tag:
 
    ```sh
-   npm version 2026.53.6 --no-git-tag-version
+   npm version 2026.53.7 --no-git-tag-version
    ```
 
 3. Update the current-version declaration and public-availability heading, and
